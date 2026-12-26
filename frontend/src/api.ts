@@ -1,0 +1,45 @@
+export interface Amount { value: string | null; text: string; box: number[] | null; status: 'confirmed' | 'check' | 'you'; why: string }
+export interface Fee { label: string; amount: Amount; pay: string }
+export interface Offer {
+  label: string; kind: string; amount: Amount | null; percent: string | null; cap: string | null; min_spend: string | null
+  pay: string; bank: string | null; timing: 'now' | 'later' | 'unclear'; up_to: boolean; text: string
+}
+export interface Shot {
+  shop: string; currency: string; product: Record<string, string | null>
+  price: Amount; delivery: Amount | null; fees: Fee[]; offers: Offer[]
+}
+export interface Line { label: string; value: string; status: string; ref: string }
+export interface Total { shot: number; total: string | null; lines: Line[]; later: Line[]; skipped: string[]; notes: string[]; sure: boolean }
+export interface Row { key: string; label: string; totals: Total[]; winner: number | null; saving: string | null; message: string }
+export interface Result { shots: Shot[]; match: { verdict: string; reasons: string[] }; rows: Row[]; reader: string; learned: number }
+export interface Config {
+  uploads: boolean; needs_code: boolean; memory: boolean; model: string | null; left: number; max_files: number
+  examples: { name: string; title: string; images: string[] }[]
+}
+export interface Score { proof?: { screenshots: number; numbers: number; right_place: number; wrong_numbers: number; wrong_caught: number } }
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let r: Response
+  try { r = await fetch(path, init) } catch { throw new Error("The app can't be reached. Check your connection and try again.") }
+  const data = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.')
+  return data
+}
+export const send = <T,>(path: string, body: unknown, headers: Record<string, string> = {}) =>
+  api<T>(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+
+export function money(v: string | number | null, currency: string): string {
+  if (v === null) return '?'
+  const n = Number(v), digits = Number.isInteger(n) ? 0 : 2
+  try {
+    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
+  } catch { return `${currency} ${n.toFixed(digits)}` }
+}
+
+/** "1.offers.2" -> that amount inside the result */
+export function at(r: Result, ref: string): Amount | null {
+  const [i, kind, k] = ref.split('.'), s = r.shots[Number(i)]
+  if (kind === 'price') return s.price
+  if (kind === 'delivery') return s.delivery
+  return kind === 'fees' ? s.fees[Number(k)].amount : s.offers[Number(k)].amount
+}

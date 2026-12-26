@@ -1,0 +1,10 @@
+fastapi==0.168.3
+uvicorn[standard]==0.54.0
+python-multipart==0.0.32
+pydantic==2.14.4
+httpx==0.28.1
+pillow==13.0.0
+opencv-python-headless==5.0.0.93
+numpy
+psycopg[binary]==3.3.10
+crewai==1.15.54

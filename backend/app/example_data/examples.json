@@ -1,0 +1,551 @@
+{
+ "phone-india": {
+  "title": "Same phone, two shops (India)",
+  "images": [
+   "phone-india-1.png",
+   "phone-india-2.png"
+  ],
+  "shots": [
+   {
+    "shop": "Shopella",
+    "currency": "INR",
+    "product": {
+     "brand": "Auralis",
+     "model": "Nova 7 Pro",
+     "storage": "256 GB",
+     "colour": "Black",
+     "title": "Auralis Nova 7 Pro"
+    },
+    "price": {
+     "value": 60990,
+     "text": "₹60,990",
+     "box_2d": [
+      221,
+      424,
+      273,
+      530
+     ]
+    },
+    "delivery": {
+     "value": 0,
+     "text": "FREE delivery",
+     "box_2d": [
+      290,
+      424,
+      319,
+      457
+     ]
+    },
+    "fees": [],
+    "offers": [
+     {
+      "label": "SBI credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 1500,
+       "text": "₹1,500 off SBI credit card",
+       "box_2d": [
+        419,
+        444,
+        451,
+        497
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "SBI",
+      "timing": "now",
+      "up_to": false,
+      "text": "SBI credit card"
+     },
+     {
+      "label": "Pay with UPI",
+      "kind": "discount",
+      "amount": {
+       "value": 200,
+       "text": "₹200 off Pay with UPI",
+       "box_2d": [
+        543,
+        444,
+        576,
+        485
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "upi",
+      "bank": null,
+      "timing": "now",
+      "up_to": false,
+      "text": "Pay with UPI"
+     },
+     {
+      "label": "Axis credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 2500,
+       "text": "₹2,500 cashback Axis credit card",
+       "box_2d": [
+        667,
+        444,
+        700,
+        501
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Axis",
+      "timing": "later",
+      "up_to": false,
+      "text": "Axis credit card"
+     }
+    ]
+   },
+   {
+    "shop": "Kartwise",
+    "currency": "INR",
+    "product": {
+     "brand": "Auralis",
+     "model": "Nova 7 Pro",
+     "storage": "256 GB",
+     "colour": "Black",
+     "title": "Auralis Nova 7 Pro"
+    },
+    "price": {
+     "value": 62900,
+     "text": "₹62,900",
+     "box_2d": [
+      221,
+      424,
+      280,
+      544
+     ]
+    },
+    "delivery": {
+     "value": 0,
+     "text": "FREE delivery",
+     "box_2d": [
+      329,
+      424,
+      357,
+      457
+     ]
+    },
+    "fees": [
+     {
+      "label": "Protect Promise Fee",
+      "amount": {
+       "value": 299,
+       "text": "+₹299 Protect Promise Fee",
+       "box_2d": [
+        289,
+        431,
+        311,
+        457
+       ]
+      },
+      "pay": "any"
+     }
+    ],
+    "offers": [
+     {
+      "label": "SBI credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 4000,
+       "text": "₹4,000 off SBI credit card",
+       "box_2d": [
+        399,
+        717,
+        431,
+        774
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "SBI",
+      "timing": "now",
+      "up_to": false,
+      "text": "SBI credit card"
+     },
+     {
+      "label": "ICICI credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 2000,
+       "text": "₹2,000 off ICICI credit card",
+       "box_2d": [
+        537,
+        435,
+        570,
+        492
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "ICICI",
+      "timing": "now",
+      "up_to": false,
+      "text": "ICICI credit card"
+     },
+     {
+      "label": "Kartwise Axis credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 5000,
+       "text": "₹5,000 off Kartwise Axis credit card",
+       "box_2d": [
+        537,
+        717,
+        570,
+        774
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Kartwise Axis",
+      "timing": "now",
+      "up_to": false,
+      "text": "Kartwise Axis credit card"
+     },
+     {
+      "label": "Exchange your old phone",
+      "kind": "exchange",
+      "amount": {
+       "value": 30000,
+       "text": "₹30,000 off Exchange your old phone",
+       "box_2d": [
+        676,
+        480,
+        709,
+        547
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "any",
+      "bank": null,
+      "timing": "now",
+      "up_to": true,
+      "text": "Exchange your old phone"
+     }
+    ]
+   }
+  ]
+ },
+ "laptop-usa": {
+  "title": "Same laptop, two shops (USA)",
+  "images": [
+   "laptop-usa-1.png",
+   "laptop-usa-2.png"
+  ],
+  "shots": [
+   {
+    "shop": "Bytehaus",
+    "currency": "USD",
+    "product": {
+     "brand": "Lumio",
+     "model": "Book 14",
+     "storage": "512 GB",
+     "ram": "16 GB",
+     "colour": "Silver",
+     "title": "Lumio Book 14"
+    },
+    "price": {
+     "value": 949,
+     "text": "$949",
+     "box_2d": [
+      221,
+      424,
+      280,
+      500
+     ]
+    },
+    "delivery": {
+     "value": 14.99,
+     "text": "Delivery $14.99",
+     "box_2d": [
+      297,
+      480,
+      326,
+      523
+     ]
+    },
+    "fees": [],
+    "offers": [
+     {
+      "label": "Chase credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 40,
+       "text": "$40 off Chase credit card",
+       "box_2d": [
+        367,
+        717,
+        400,
+        749
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Chase",
+      "timing": "now",
+      "up_to": false,
+      "text": "Chase credit card"
+     },
+     {
+      "label": "Citi credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 60,
+       "text": "$60 cashback Citi credit card",
+       "box_2d": [
+        506,
+        435,
+        539,
+        467
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Citi",
+      "timing": "later",
+      "up_to": false,
+      "text": "Citi credit card"
+     }
+    ]
+   },
+   {
+    "shop": "Northmart",
+    "currency": "USD",
+    "product": {
+     "brand": "Lumio",
+     "model": "Book 14",
+     "storage": "512 GB",
+     "ram": "16 GB",
+     "colour": "Silver",
+     "title": "Lumio Book 14"
+    },
+    "price": {
+     "value": 939,
+     "text": "$939",
+     "box_2d": [
+      221,
+      424,
+      273,
+      490
+     ]
+    },
+    "delivery": {
+     "value": 0,
+     "text": "FREE delivery",
+     "box_2d": [
+      321,
+      424,
+      350,
+      457
+     ]
+    },
+    "fees": [
+     {
+      "label": "Handling charge",
+      "amount": {
+       "value": 4.5,
+       "text": "+$4.50 Handling charge",
+       "box_2d": [
+        281,
+        431,
+        304,
+        462
+       ]
+      },
+      "pay": "any"
+     }
+    ],
+    "offers": [
+     {
+      "label": "Citi credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 50,
+       "text": "$50 off Citi credit card",
+       "box_2d": [
+        450,
+        444,
+        483,
+        476
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Citi",
+      "timing": "now",
+      "up_to": false,
+      "text": "Citi credit card"
+     },
+     {
+      "label": "Discover credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 25,
+       "text": "$25 off Discover credit card",
+       "box_2d": [
+        574,
+        444,
+        607,
+        475
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "Discover",
+      "timing": "now",
+      "up_to": false,
+      "text": "Discover credit card"
+     }
+    ]
+   }
+  ]
+ },
+ "not-the-same": {
+  "title": "Two phones that only look the same",
+  "images": [
+   "not-the-same-1.png",
+   "not-the-same-2.png"
+  ],
+  "shots": [
+   {
+    "shop": "Shopella",
+    "currency": "INR",
+    "product": {
+     "brand": "Auralis",
+     "model": "Nova 7 Pro",
+     "storage": "256 GB",
+     "colour": "Black",
+     "title": "Auralis Nova 7 Pro"
+    },
+    "price": {
+     "value": 60990,
+     "text": "₹60,990",
+     "box_2d": [
+      221,
+      424,
+      273,
+      530
+     ]
+    },
+    "delivery": {
+     "value": 0,
+     "text": "FREE delivery",
+     "box_2d": [
+      290,
+      424,
+      319,
+      457
+     ]
+    },
+    "fees": [],
+    "offers": [
+     {
+      "label": "SBI credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 1500,
+       "text": "₹1,500 off SBI credit card",
+       "box_2d": [
+        419,
+        444,
+        451,
+        497
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "SBI",
+      "timing": "now",
+      "up_to": false,
+      "text": "SBI credit card"
+     }
+    ]
+   },
+   {
+    "shop": "Dealnook",
+    "currency": "INR",
+    "product": {
+     "brand": "Auralis",
+     "model": "Nova 7 Pro Max",
+     "storage": "256 GB",
+     "colour": "Black",
+     "title": "Auralis Nova 7 Pro Max"
+    },
+    "price": {
+     "value": 58490,
+     "text": "₹58,490",
+     "box_2d": [
+      221,
+      424,
+      287,
+      558
+     ]
+    },
+    "delivery": {
+     "value": 0,
+     "text": "FREE delivery",
+     "box_2d": [
+      304,
+      424,
+      333,
+      457
+     ]
+    },
+    "fees": [],
+    "offers": [
+     {
+      "label": "ICICI credit card",
+      "kind": "discount",
+      "amount": {
+       "value": 1000,
+       "text": "₹1,000 off ICICI credit card",
+       "box_2d": [
+        434,
+        437,
+        467,
+        491
+       ]
+      },
+      "percent": null,
+      "cap": null,
+      "min_spend": null,
+      "pay": "credit_card",
+      "bank": "ICICI",
+      "timing": "now",
+      "up_to": false,
+      "text": "ICICI credit card"
+     }
+    ]
+   }
+  ]
+ }
+}

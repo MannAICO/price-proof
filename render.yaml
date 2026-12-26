@@ -1,0 +1,19 @@
+# Render Blueprint. Everything marked sync: false is typed in on Render, never in GitHub.
+# Leave GEMINI_API_KEY and DATABASE_URL empty to run only the examples.
+services:
+  - type: web
+    name: price-proof
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: UPLOAD_CODE        # visitors need this code to upload their own screenshots
+        generateValue: true
+      - key: DATABASE_URL       # PostgreSQL with pgvector, for example Neon
+        sync: false
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: DAILY_LIMIT
+        value: "60"
