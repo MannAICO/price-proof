@@ -72,8 +72,12 @@ def get_example(name: str) -> Result:
         raise HTTPException(404, "No such example")
 
 
+def has_code(code: str) -> bool:
+    return not config.UPLOAD_CODE or same(code, config.UPLOAD_CODE)
+
+
 def need_code(request: Request, code: str) -> None:
-    if config.UPLOAD_CODE and not same(code, config.UPLOAD_CODE):
+    if not has_code(code):
         limit(request, "code", 10)
         raise HTTPException(403, "That code isn't right. You can still try the examples.")
 
@@ -102,8 +106,11 @@ def find_example() -> find.Found:
 @app.post("/api/find", response_model=find.Found)
 def find_product(request: Request, name: Annotated[str, Form(max_length=120)] = "", country: Annotated[str, Form()] = "in",
                  code: Annotated[str, Form()] = "", photo: Annotated[Optional[UploadFile], File()] = None) -> find.Found:
-    """A photo or a name in, matching products out."""
-    need_code(request, code)
+    """A photo or a name in, matching products out. Typing a name is open to everyone, up to a small daily number.
+    A photo needs the code, because Google's free plan can't be offered to every visitor."""
+    if photo is not None and not name.strip():
+        need_code(request, code)
+    owner_here = has_code(code)
     if country not in find.COUNTRIES:
         raise HTTPException(422, "Please choose a country from the list")
     name = " ".join(name.split())
@@ -117,7 +124,7 @@ def find_product(request: Request, name: Annotated[str, Form(max_length=120)] = 
             img = pipeline.open_image(photo.file.read(config.MAX_BYTES + 1))        # type: ignore[union-attr]
             img.thumbnail((1600, 1600))
             return find.search(find.see(pipeline.png(img)), country, True)
-        return find.search(name, country)
+        return find.search(name, country, owner=owner_here)
     except pipeline.BadImage as e:
         raise HTTPException(422, str(e))
     except gemini.ReaderError as e:
@@ -140,12 +147,11 @@ def find_stores(request: Request, body: StoresIn) -> find.Stores:
             return find.example(body.token)
         except KeyError:
             raise HTTPException(404, "No such example")
-    need_code(request, body.code)
     if body.country not in find.COUNTRIES:
         raise HTTPException(422, "Please choose a country from the list")
     limit(request, "find", 15)
     try:
-        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1])
+        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1], has_code(body.code))
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
 

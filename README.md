@@ -131,7 +131,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 53 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 55 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```
@@ -143,7 +143,8 @@ GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 - OCR is set up for English pages. Other languages need another Tesseract language pack.
 - The shop search shows what Google Shopping lists, not every shop, and those prices can be a little old. It doesn't know
   card offers: that's what the screenshots are for.
-- SerpApi's free plan has 250 searches a month. One comparison uses two.
+- SerpApi's free plan has 250 searches a month. One comparison uses two. Visitors can type a name without a code, but share
+  a small daily number (`PUBLIC_SEARCHES`). Photos and screenshots need the code.
 
 ## Similar projects
 

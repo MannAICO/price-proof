@@ -85,6 +85,7 @@ class Stores(BaseModel):
     stores: list[Store]
     winner: Optional[int] = None
     by_unit: bool = False
+    small: Optional[int] = None         # the least you can pay today, when the winner is a bigger pack
     saving: Optional[Decimal] = None
     message: str = ""
 
@@ -93,6 +94,7 @@ class Stores(BaseModel):
 
 _SIZE = re.compile(r"(?<![\w.])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kgs?|kilograms?|gms?|grams?|g|lbs?|pounds?|ml|millilit(?:re|er)s?|lit(?:re|er)s?|ltr|l|"
                    r"capsules?|tablets?|softgels?|sachets?|pcs|pieces?)(?![\w])", re.I)
+_INSIDE = re.compile(r"\s*(?:of\s+|[a-z]+\s+){0,2}(protein|bcaas?|eaas?|creatine|carbs?|sugar|leucine|glutamine|caffeine|per\b|/)", re.I)     # what one scoop holds
 _BY_WEIGHT_NO = re.compile(r"\b(washing machine|washer|dryer|dumbbells?|kettlebell|weight plates?|laptop|treadmill|gym set|refrigerator|fridge|"
                            r"5g|4g|\d+\s?gb|mixer|oven|suitcase|trolley|backpack)\b", re.I)
 
@@ -116,6 +118,8 @@ def size_of(title: str) -> tuple[str, Decimal] | None:
             kind = "litre"
         else:
             kind = "piece"
+        if kind == "kg" and n < Decimal("0.1") and _INSIDE.match(title, m.end()):     # "25 g protein" is one scoop, not the pack
+            continue
         if n > 0:
             best[kind] = max(best.get(kind, Decimal(0)), n)
     for kind in ("kg", "litre", "piece"):
@@ -179,15 +183,17 @@ def fit(query: str, title: str) -> str:
 
 # ---- SerpApi
 
-_lock, _used, _cache = threading.Lock(), {"day": date.today(), "n": 0}, {}
+_lock, _used, _cache = threading.Lock(), {"day": date.today(), "n": 0, "public": 0}, {}
 KEEP = 3 * 3600                                                             # the same search again within three hours is free
 
 
 def left() -> int:
-    return config.SEARCH_LIMIT if _used["day"] != date.today() else max(0, config.SEARCH_LIMIT - _used["n"])
+    """Searches left today for a visitor without the code."""
+    n, public = (0, 0) if _used["day"] != date.today() else (_used["n"], _used["public"])
+    return max(0, min(config.SEARCH_LIMIT - n, config.PUBLIC_SEARCHES - public if config.UPLOAD_CODE else config.SEARCH_LIMIT))
 
 
-def _call(params: dict) -> dict:
+def _call(params: dict, owner: bool) -> dict:
     if not config.SERPAPI_KEY:
         raise ReaderError("Searching shops isn't switched on here. Please try the example.", 503)
     key = json.dumps(params, sort_keys=True)
@@ -195,10 +201,11 @@ def _call(params: dict) -> dict:
         if key in _cache and time.monotonic() - _cache[key][0] < KEEP:
             return _cache[key][1]
         if _used["day"] != date.today():
-            _used.update(day=date.today(), n=0)
-        if _used["n"] >= config.SEARCH_LIMIT:
+            _used.update(day=date.today(), n=0, public=0)
+        if _used["n"] >= config.SEARCH_LIMIT or (not owner and _used["public"] >= config.PUBLIC_SEARCHES):
             raise ReaderError("Today's free searches are used up. Please try the example, or come back tomorrow.", 429)
         _used["n"] += 1
+        _used["public"] += not owner
     try:
         r = httpx.get(config.SERPAPI_URL, params={**params, "api_key": config.SERPAPI_KEY}, timeout=45)
         data = r.json()
@@ -261,13 +268,13 @@ def items(data: dict, query: str) -> list[Item]:
     return sorted(out, key=lambda i: not i.fits)[:24]                       # Google's own order inside each half
 
 
-def search(query: str, country: str, from_photo: bool = False) -> Found:
-    data = _call({"engine": "google_shopping", "q": query, "gl": country, "hl": "en"})
+def search(query: str, country: str, from_photo: bool = False, owner: bool = True) -> Found:
+    data = _call({"engine": "google_shopping", "q": query, "gl": country, "hl": "en"}, owner)
     return Found(query=query, country=country, currency=COUNTRIES[country][1], items=items(data, query), from_photo=from_photo)
 
 
-def stores(token: str, title: str, currency: str) -> Stores:
-    return compare(_call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}), title, currency)
+def stores(token: str, title: str, currency: str, owner: bool = True) -> Stores:
+    return compare(_call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner), title, currency)
 
 
 def compare(data: dict, title: str, currency: str) -> Stores:
@@ -297,8 +304,14 @@ def compare(data: dict, title: str, currency: str) -> Stores:
 
     sizes = [size_of(s.title) or main for s in out]
     mixed = any(a and b and not _alike(a, b) for a in sizes for b in sizes)
-    by_unit = mixed and all(s.unit for s in out if s.counts) and len({s.unit.per for s in out if s.counts and s.unit}) == 1
-    if mixed and not by_unit:                                               # sizes can't be compared: keep only the asked size
+    pers = [s.unit.per for s in out if s.counts and s.unit]
+    per = max(set(pers), key=pers.count) if pers else ""
+    by_unit = mixed and pers.count(per) >= 2
+    if by_unit:
+        for s in out:
+            if not s.unit or s.unit.per != per:
+                s.warnings.append("Pack size not shown"); s.counts = False
+    elif mixed:                                               # sizes can't be compared: keep only the asked size
         for s, z in zip(out, sizes):
             if not _alike(z, main):
                 s.warnings.append("A different or unknown size"); s.counts = False
@@ -308,7 +321,9 @@ def compare(data: dict, title: str, currency: str) -> Stores:
         for s in out:
             if s.counts and worth(s) < median(good) * Decimal("0.5"):       # too good to be true: never call it the cheapest
                 s.warnings.append("Far cheaper than the others. It may be fake or a different size"); s.counts = False
-    out.sort(key=lambda s: (not s.counts, worth(s)))
+            elif by_unit and s.counts and worth(s) > median(good) * 3:      # the pack size was probably misread
+                s.warnings.append("The pack size looks wrong"); s.counts = False
+    out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s)))
     ok = [s for s in out if s.counts]
     res = Stores(title=title, currency=currency, stores=out, by_unit=by_unit)
     if not ok:
@@ -319,6 +334,8 @@ def compare(data: dict, title: str, currency: str) -> Stores:
         res.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
     else:
         res.winner = 0
+        least = min(ok, key=lambda s: s.total)
+        res.small = out.index(least) if by_unit and least.total < ok[0].total else None
         res.saving = worth(ok[-1]) - worth(ok[0])
         if ok[0].delivery is None:
             res.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."

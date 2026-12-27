@@ -16,6 +16,7 @@ GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googl
 SERPAPI_KEY = os.getenv("SERPAPI_KEY", "").strip()       # shop search; empty means only the example search works
 SERPAPI_URL = os.getenv("SERPAPI_URL", "https://serpapi.com/search")
 SEARCH_LIMIT = _int("SEARCH_LIMIT", 20)                 # shop searches a day (the free plan has 250 a month)
+PUBLIC_SEARCHES = _int("PUBLIC_SEARCHES", 6)            # how many of them visitors without the code can use
 DATABASE_URL = os.getenv("DATABASE_URL", "").replace("postgresql+psycopg://", "postgresql://")
 UPLOAD_CODE = os.getenv("UPLOAD_CODE", "").strip()      # if set, uploads need this code (examples never do)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()      # needed to approve corrections

@@ -95,7 +95,7 @@ def serp(monkeypatch):
 
     monkeypatch.setattr(config, "SERPAPI_KEY", "secret-serp-key")
     monkeypatch.setattr(find.httpx, "get", get)
-    find._cache.clear(); find._used["n"] = 0
+    find._cache.clear(); find._used.update(n=0, public=0)
     Reply.seen = seen
     return Reply
 
@@ -135,11 +135,29 @@ def test_nothing_found_is_not_an_error(client, serp):
 
 def test_code_is_needed_and_example_is_open(client, serp, monkeypatch):
     monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
-    assert client.post("/api/find", data={"name": "whey"}).status_code == 403
-    assert client.post("/api/find/stores", json={"token": "abc123"}).status_code == 403
+    assert client.post("/api/find", files={"photo": ("p.png", b"x", "image/png")}).status_code == 403
+    assert not serp.seen
     monkeypatch.setattr(config, "SERPAPI_KEY", "")
     e = client.get("/api/find/example").json()
     assert [i["fits"] for i in e["items"]].count(True) == 3
     s = client.post("/api/find/stores", json={"token": e["items"][0]["token"], "example": True}).json()
     assert s["stores"][s["winner"]]["shop"] == "ShopNest" and s["by_unit"]
     assert client.post("/api/find", data={"name": "whey", "code": "open-sesame"}).status_code == 503
+
+
+def test_visitors_can_type_without_a_code_but_only_a_few_times(client, serp, monkeypatch):
+    monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
+    monkeypatch.setattr(config, "PUBLIC_SEARCHES", 2)
+    codes = [client.post("/api/find", data={"name": f"whey {i}", "code": "wrong"}).status_code for i in "abc"]
+    assert codes == [200, 200, 429] and client.get("/api/config").json()["searches_left"] == 0
+    assert client.post("/api/find", data={"name": "whey d", "code": "open-sesame"}).status_code == 200
+
+
+def test_protein_in_one_scoop_is_not_the_pack_size():
+    """From the first real search: it said the best shop was Rs 5,97,210 cheaper for 1 kg."""
+    assert find.size_of("MuscleBlaze Biozyme Performance Whey, 25g Protein") is None
+    assert find.size_of("Whey 25 g protein per scoop, 2 kg") == ("kg", Decimal(2))
+    r = run(shop("Big", 11000, "Whey 4 kg"), shop("One", 3199, "Whey 1 kg"), shop("Two", 6000, "Whey 2 kg"),
+            shop("Scoop", 14999, "Whey (25 g)"), shop("None", 5999, "Whey 25g protein"), title="Whey")
+    assert r.stores[r.winner].shop == "Big" and r.stores[r.small].shop == "One" and r.saving == 449
+    assert {s.shop for s in r.stores if not s.counts} == {"Scoop", "None"}

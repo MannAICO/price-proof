@@ -54,14 +54,15 @@ export default function App() {
     <div className="page">
       <nav><span className="logo"><mark>Price</mark>Proof</span><a href="https://github.com/MannAICO/price-proof">GitHub</a></nav>
       <header className="hero">
-        <h1>Find the shop where you'll <mark>really pay less</mark></h1>
-        <p>Add one photo or type a name to see which shop is cheapest. Then add screenshots to include UPI and card offers, with proof of every number.</p>
+        <h1>Find the <mark>cheapest shop</mark></h1>
+        <p>Type a product or use a photo. We compare the shops for you.</p>
       </header>
       {err && <p className="err" role="alert">{err}</p>}
 
       {cfg && <Find cfg={cfg} code={code} setCode={setCode} />}
 
-      <h2 className="step">Compare card and UPI offers</h2>
+      <details className="more"><summary>Paying by bank card? Check which shop's offer is best</summary>
+      <p className="soft">Card offers show only on the shop's own page. Add a screenshot from each shop to see the final price for UPI, each card and cash.</p>
       <div className="start">
         <section>
           <h2>Try an example</h2>
@@ -91,12 +92,13 @@ export default function App() {
         </section>
       </div>
 
-      {p && <section className="score">
-        <h2>How good is the proof?</h2>
+      </details>
+
+      {p && <details className="more"><summary>How accurate is the screenshot check?</summary><section className="score">
         <div><strong>{pct(p.right_place, p.numbers)}</strong><span>of {p.numbers} correct numbers were found in the right place</span></div>
         <div><strong>{pct(p.wrong_caught, p.wrong_numbers)}</strong><span>of {p.wrong_numbers} wrong numbers were caught and not confirmed</span></div>
         <p className="soft">Tested on {p.screenshots} made-up screenshots that weren't used while building it. This tests the proof check, not how well the AI model reads.</p>
-      </section>}
+      </section></details>}
       <footer>Portfolio project by Mann Makwana. Not connected to any shop or bank. Offers change often, so check the final price before you pay.</footer>
     </div>)
 }
