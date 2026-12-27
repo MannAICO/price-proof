@@ -109,7 +109,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 30 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 31 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

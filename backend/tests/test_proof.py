@@ -2,7 +2,7 @@
 import json
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from app import ocr, proof
 from app.examples import FOLDER
@@ -60,3 +60,19 @@ def test_dollars_and_cents():
     assert look(page, 4.5, "Handling charge", cur="USD").status == "confirmed"
     assert look(page, 45, "Handling charge", cur="USD").status == "check"
     assert look(page, 450, "Handling charge", cur="USD").status == "check"
+
+
+def test_same_amount_in_the_next_card_is_not_used_as_proof():
+    """From a real shop page: two cards side by side, both 4,000 off, and the first pass read only the one on the right."""
+    img = Image.new("RGB", (1600, 700), "white")
+    d, font = ImageDraw.Draw(img), ImageFont.load_default(26)
+    for x, bank in ((200, "ICICI"), (700, "Axis")):
+        d.text((x, 300), "Rs 4,000 off", fill="black", font=font)
+        d.text((x, 340), bank, fill="black", font=font)
+    words = [w for w in ocr.read(img) if w.x0 > 600]
+    hint = [428, 125, 472, 219]                                   # top, left, bottom, right, out of 1000
+    got = proof.check(img, words, RawAmount(value=4000, box_2d=hint), "ICICI", set())
+    assert got.status == "confirmed" and got.box[0] * 1600 < 400
+    ImageDraw.Draw(img).rectangle((180, 280, 420, 334), fill="white")          # now nothing is written there
+    got = proof.check(img, words, RawAmount(value=4000, box_2d=hint), "ICICI", set())
+    assert got.status == "check"

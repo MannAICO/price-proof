@@ -165,11 +165,16 @@ def check(img: Image.Image, words: list[ocr.Word], raw: RawAmount | None, label:
         return min(found, key=lambda c: _score(c, words, label + " " + raw.text, hint)) if found else None
 
     best = pick(candidates(img, words, value, currency))
-    far = best and hint and abs((best.y0 + best.y1) / 2 - (hint[1] + hint[3]) / 2) > 0.12 * img.height
+
+    def away(c):                                     # the same amount in the next card or lower down is not this one
+        dx, dy = abs((c.x0 + c.x1) / 2 - (hint[0] + hint[2]) / 2), abs((c.y0 + c.y1) / 2 - (hint[1] + hint[3]) / 2)
+        return dy > .12 * img.height or dx > 1.2 * (hint[2] - hint[0]) + .02 * img.width
+
+    far = best and hint and away(best)
     if (best is None or far) and hint:               # look again, closer, where the model says the number is
         w, h = hint[2] - hint[0], hint[3] - hint[1]
         zoom = (hint[0] - .4 * w - 12, hint[1] - .8 * h - 8, hint[2] + .4 * w + 12, hint[3] + .8 * h + 8)
-        best = pick(candidates(img, ocr.read_region(img, zoom), value, currency)) or best
+        best = pick(candidates(img, ocr.read_region(img, zoom), value, currency))      # nothing there: never prove it with another card
     if best is None:                                 # or around its label
         for t in [t for t in re.findall(r"[A-Za-z]{3,}", label) if t.lower() not in STOP][:3]:
             for w in [w for w in words if t.lower() in w.text.lower()][:4]:
