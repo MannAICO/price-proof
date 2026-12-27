@@ -218,3 +218,8 @@ def test_every_shop_can_be_opened(client, serp, monkeypatch):
     find._cache.clear()
     monkeypatch.setattr(config, "SEARCH_LIMIT", 0)                           # no searches left: still a useful link
     assert ask("24gram").startswith("https://www.google.com/search")
+
+
+@pytest.mark.parametrize("title,shown", [("Whey 8.8 lbs", "4 kg"), ("Whey 2.2 lb", "1 kg"), ("Whey 5 lb", "2.27 kg"), ("Whey 990 g", "1 kg"), ("Whey 907 g", "907 g"), ("Milk 200 ml", "200 ml")])
+def test_sizes_are_shown_the_way_shops_write_them(title, shown):
+    assert find._show(find.size_of(title)) == shown

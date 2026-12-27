@@ -155,6 +155,9 @@ def _show(size: tuple[str, Decimal] | None) -> str:
     if not size:
         return ""
     kind, n = size
+    whole = n.quantize(Decimal(1), ROUND_HALF_UP)
+    if whole and abs(n - whole) <= Decimal("0.01") * whole:                 # 8.8 lb is sold as 4 kg, not as 3.99 kg
+        n = whole
     if kind != "piece" and n < 1:
         kind, n = {"kg": "g", "litre": "ml"}[kind], n * 1000
     text = f"{n:.2f}".rstrip("0").rstrip(".")
