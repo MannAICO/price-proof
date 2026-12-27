@@ -157,6 +157,25 @@ def find_stores(request: Request, body: StoresIn) -> find.Stores:
         raise HTTPException(e.status, str(e))
 
 
+class SizeIn(BaseModel):
+    title: str = Field(min_length=2, max_length=200)
+    size: str = Field(max_length=20)
+    country: str = "in"
+    code: str = Field("", max_length=100)
+
+
+@app.post("/api/find/size", response_model=find.Option)
+def find_size(request: Request, body: SizeIn) -> find.Option:
+    """The same product in another pack size."""
+    if body.country not in find.COUNTRIES or not any(body.size in v for v in find.USUAL.values()):
+        raise HTTPException(422, "Please choose a size from the list")
+    limit(request, "find", 15)
+    try:
+        return find.other_size(body.title, body.size, body.country, has_code(body.code))
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
+
+
 class PriceIn(BaseModel):
     shots: list[Shot] = Field(min_length=1, max_length=3)
     accepted: bool = False

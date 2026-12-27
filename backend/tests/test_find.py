@@ -191,3 +191,18 @@ def test_a_missing_size_is_not_guessed():
 def test_size_in_the_link(link, want):
     got = find.size_in_link(link)
     assert got == (("kg", Decimal(want)) if want else None)
+
+
+def test_another_size_stays_on_the_product(client, serp):
+    """Titles and prices as in a real search for a 4 kg pack."""
+    r = lambda t, s, p: {"title": t, "source": s, "extracted_price": p, "product_link": "https://www.google.com/x"}
+    serp.data = {"shopping_results": [
+        r("MuscleBlaze Biozyme Whey Protein PR", "Total Sport", 7274), r("MuscleBlaze Biozyme Performance Whey Protein Powder, 4kg (8.8lbs)", "desertcart.in", 43852),
+        r("MuscleBlaze Biozyme Whey PR Choco fudge / 4 KG ( 13599 Rs )", "24gram", 13599), r("MuscleBlaze Biozyme Whey Protein PR 4 kg", "MB Official", 13999),
+        r("MuscleBlaze Biozyme Whey Protein PR 4 kg & Creatine", "Flipkart", 9000), r("MuscleBlaze Biozyme Whey Protein PR 2 kg", "X", 6999)]}
+    o = client.post("/api/find/size", json={"title": "MuscleBlaze Biozyme Whey Protein PR 1 kg", "size": "4 kg"}).json()
+    assert [s["shop"] for s in o["stores"]] == ["24gram", "MB Official"] and o["winner"] == 0 and o["size"] == "4 kg"
+    assert len(serp.seen) == 1 and serp.seen[0]["q"] == "MuscleBlaze Biozyme Whey Protein PR 4 kg"
+    o = client.post("/api/find/size", json={"title": "MuscleBlaze Biozyme Whey Protein PR 1 kg", "size": "8 kg"}).json()
+    assert o["stores"] == [] and "8 kg" in o["message"]
+    assert client.post("/api/find/size", json={"title": "whey", "size": "9999 kg"}).status_code == 422

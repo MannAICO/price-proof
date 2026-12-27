@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, keepCode, money, send, type Config, type Found, type Item, type Store, type Stores } from './api'
+import { api, keepCode, money, send, type Config, type Found, type Item, type Option, type Store, type Stores } from './api'
+
+const amount = (size: string) => parseFloat(size) * (/ (g|ml)$/.test(size) ? .001 : 1)
 
 /** A photo or a name in, the cheapest shops out. */
 export default function Find({ cfg, code, setCode }: { cfg: Config; code: string; setCode: (v: string) => void }) {
@@ -21,7 +23,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     const u = URL.createObjectURL(photo); setThumb(u)
     return () => URL.revokeObjectURL(u)
   }, [photo])
-  useEffect(() => { if (found || stores) list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [found, stores])
+  useEffect(() => { if (found || stores) list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [found, stores?.title])
 
   async function run(what: string, job: () => Promise<void>) {
     setBusy(what); setErr('')
@@ -29,9 +31,9 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     setBusy('')
   }
   const show = (f: Found) => { setFound(f); setStores(null); setOthers(false); if (f.from_photo) { setName(f.query); setPhoto(null) } }
-  const look = (text = name) => run('find', async () => {
+  const look = () => run('find', async () => {
     const f = new FormData()
-    if (photo) f.append('photo', photo); else f.append('name', text)
+    if (photo) f.append('photo', photo); else f.append('name', name)
     f.append('country', country); f.append('code', code)
     show(await api<Found>('/api/find', { method: 'POST', body: f })); if (photo) keepCode(code)
   })
@@ -59,17 +61,18 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
   const cur = stores?.currency ?? 'INR', win = view?.winner != null ? view.stores[view.winner] : null
   const small = !one && stores?.small != null ? stores.stores[stores.small] : null, perUnit = !one && !!stores?.by_unit
   const good = view?.stores.filter(s => s.counts) ?? [], bad = view?.stores.filter(s => !s.counts) ?? []
-  const otherSize = (v: string) => {                                       // no shop here has it: search for it
-    const text = `${stores!.title.replace(/\(?\b\d+(\.\d+)?\s*(kg|g|gm|ml|l|litres?|lbs?)\b\)?/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)} ${v}`
-    setName(text); look(text)
-  }
+  const otherSize = (v: string) => run('size', async () => {               // no shop here has it: look for it, and stay on this page
+    const o = await send<Option>('/api/find/size', { title: stores!.title, size: v, country: found!.country, code })
+    const options = [...stores!.options, o].sort((a, b) => amount(a.size) - amount(b.size))
+    setStores({ ...stores!, options, more: stores!.more.filter(m => m !== v) }); setSize(options.indexOf(o)); setLeft(false)
+  })
   const delivery = (s: Store) => s.delivery === null ? 'Delivery cost not shown' : Number(s.delivery) ? `Includes ${money(s.delivery, cur)} delivery` : 'Free delivery'
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
       <div><b>{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
       <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
-      {s.link ? <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">Open shop</a> : <i />}
+      {s.link ? <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">{/^https:\/\/www\.google\./.test(s.link) ? 'See offer' : 'Open shop'}</a> : <i />}
     </li>)
   return (
     <section className="find">
@@ -96,7 +99,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
             <button aria-pressed={size === null} onClick={() => { setSize(null); setLeft(false) }}>All sizes</button>
             {stores.options.map((o, k) => <button key={o.size} aria-pressed={size === k} onClick={() => { setSize(k); setLeft(false) }}>{o.size}</button>)}
             {!found?.example && stores.more.length > 0 && <select aria-label="Search for another size" value="" disabled={!!busy} onChange={e => otherSize(e.target.value)}>
-              <option value="" disabled>{busy === 'find' ? 'Searching…' : 'Other size'}</option>{stores.more.map(m => <option key={m}>{m}</option>)}</select>}
+              <option value="" disabled>{busy === 'size' ? 'Searching…' : 'Other size'}</option>{stores.more.map(m => <option key={m}>{m}</option>)}</select>}
           </div>}
           {win && <div className="answer"><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong>
             <p>{perUnit && win.unit ? <>{money(win.total, cur)} for the {win.size} pack. That is {money(win.unit.price, cur)} for {win.unit.per}.</> : <>You pay {money(win.total, cur)}.</>}</p>

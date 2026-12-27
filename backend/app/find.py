@@ -395,27 +395,60 @@ def by_size(out: list[Store]) -> list[Option]:
             s.counts = not any(w.startswith(("Out of", "Not new", "Far cheaper")) for w in s.warnings)
         home = next((g for z2, g in groups if _alike(z, z2)), None)
         home.append(s) if home is not None else groups.append((z, [s]))
-    result = []
-    for z, g in sorted(groups, key=lambda x: (x[0][0], x[0][1])):
-        g.sort(key=lambda s: (not s.counts, s.total))
-        ok = [s for s in g if s.counts]
-        o = Option(size=_show(z), stores=g)
-        if not ok:
-            o.message = "No shop with a price that can be trusted has this size."
-        elif len(ok) == 1:
-            o.message = f"Only {ok[0].shop} has this size here, so there is nothing to compare with."
-        elif ok[0].total == ok[1].total:
-            o.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
-        else:
-            o.winner = 0
-            if ok[0].total < median(s.total for s in ok) * Decimal("0.7"):
-                o.message = "This is much cheaper than the other shops. Check the pack size on the shop's page before you pay."
-            elif not any(s.known for s in ok):
-                o.message = "The shops don't say the pack size. Check it before you pay."
-            elif ok[0].delivery is None:
-                o.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
-        result.append(o)
-    return result
+    return [option(_show(z), g) for z, g in sorted(groups, key=lambda x: (x[0][0], x[0][1]))]
+
+
+def option(size: str, g: list[Store]) -> Option:
+    g.sort(key=lambda s: (not s.counts, s.total))
+    ok = [s for s in g if s.counts]
+    o = Option(size=size, stores=g)
+    if not ok:
+        o.message = "No shop with a price that can be trusted has this size."
+    elif len(ok) == 1:
+        o.message = f"Only {ok[0].shop} has this size here, so there is nothing to compare with."
+    elif ok[0].total == ok[1].total:
+        o.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
+    else:
+        o.winner = 0
+        if ok[0].total < median(s.total for s in ok) * Decimal("0.7"):
+            o.message = "This is much cheaper than the other shops. Check the pack size on the shop's page before you pay."
+        elif not any(s.known for s in ok):
+            o.message = "The shops don't say the pack size. Check it before you pay."
+        elif ok[0].delivery is None:
+            o.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
+    return o
+
+
+_LOOSE = {"protein", "powder", "supplement", "flavour", "flavor"}
+_BUNDLE = re.compile(r"\b(combo|bundle|creatine|shaker|free gift|set of)\b|\+", re.I)
+
+
+def other_size(title: str, size: str, country: str, owner: bool = True) -> Option:
+    """The same product in a size the first list didn't have. One search, and only results that say this size themselves."""
+    name = " ".join(re.sub(r"[()\[\],/|]", " ", _SIZE.sub(" ", title)).split())[:100]
+    data, want, best = _call({"engine": "google_shopping", "q": f"{name} {size}", "gl": country, "hl": "en"}, owner), size_of(size), {}
+    for r in (data.get("shopping_results") or [])[:60]:
+        price, t = _money(r.get("extracted_price")), str(r.get("title") or "")[:200]
+        words, extra = _words(t), _BUNDLE.search(t)
+        if not price or not _alike(size_of(t), want) or fit(f"{name} {size}", t) or (extra and not _BUNDLE.search(name)):
+            continue
+        if _words(name) - _FILLER - _LOOSE - words:                         # every word of the name has to be there
+            continue
+        free = re.search(r"\bfree\b", str(r.get("delivery") or ""), re.I) and not re.search(r"\b(over|above|orders? of)\b", str(r.get("delivery")), re.I)
+        s = Store(shop=str(r.get("source") or "Unknown shop")[:60], title=t, price=price, delivery=Decimal(0) if free else None, total=price,
+                  size=_show(want), known=True, link=_link(r.get("product_link")))
+        if s.shop not in best or s.total < best[s.shop].total:
+            best[s.shop] = s
+    found = list(best.values())
+    if len(found) >= 3:
+        mid = median(s.total for s in found)
+        for s in found:
+            if s.total < mid * Decimal("0.5"):
+                s.warnings.append("Far cheaper than the others. It may be fake or a different size"); s.counts = False
+    o = option(_show(want), found)
+    if not found:
+        o.message = f"No shop was found that sells this product in {_show(want)}."
+    return o
 
 
 def example(token: str = "") -> Found | Stores:
