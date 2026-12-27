@@ -4,7 +4,8 @@
 shows the final price for **every way of paying** (UPI, each bank card, cash), and marks **every number on your own
 screenshot**. When it isn't sure, it says so and doesn't guess.
 
-<!-- LIVE -->
+**Live demo:** https://price-proof-0fdi.onrender.com (free plan: the first visit after a quiet spell can take up to a
+minute to wake up). The examples need no sign-in.
 
 ![Result](docs/screenshots/result.png)
 
