@@ -141,7 +141,9 @@ def test_code_is_needed_and_example_is_open(client, serp, monkeypatch):
     e = client.get("/api/find/example").json()
     assert [i["fits"] for i in e["items"]].count(True) == 3
     s = client.post("/api/find/stores", json={"token": e["items"][0]["token"], "example": True}).json()
-    assert s["stores"][s["winner"]]["shop"] == "ShopNest" and s["by_unit"]
+    assert s["stores"][s["winner"]]["size"] == "4 kg" and s["by_unit"]
+    o = s["options"][s["chosen"]]
+    assert o["size"] == "1 kg" and o["stores"][o["winner"]]["shop"] == "FitBasket"
     assert client.post("/api/find", data={"name": "whey", "code": "open-sesame"}).status_code == 503
 
 
@@ -161,3 +163,16 @@ def test_protein_in_one_scoop_is_not_the_pack_size():
             shop("Scoop", 14999, "Whey (25 g)"), shop("None", 5999, "Whey 25g protein"), title="Whey")
     assert r.stores[r.winner].shop == "Big" and r.stores[r.small].shop == "One" and r.saving == 449
     assert {s.shop for s in r.stores if not s.counts} == {"Scoop", "None"}
+
+
+def test_each_pack_size_has_its_own_cheapest_shop():
+    shops = [shop("A", 1300, "Whey 500 g", shipping_extracted=0), shop("B", 1250, "Whey 500g", shipping_extracted=0), shop("A", 2400, "Whey 1 kg", shipping_extracted=0),
+             shop("C", 2300, "Whey 1 kg", shipping_extracted=150), shop("D", 9000, "Whey 4 kg"), shop("Scoop", 14999, "Whey (25 g)"), shop("Out", 1000, "Whey 500 g", details_and_offers=["Out of stock"])]
+    r = find.compare({"product_results": {"title": "Whey", "stores": shops}}, "", "INR", "whey 1 kg")
+    assert [o.size for o in r.options] == ["500 g", "1 kg", "4 kg"] and r.chosen == 1
+    half, one, four = r.options
+    assert half.stores[half.winner].shop == "B" and one.stores[one.winner].shop == "A"
+    assert half.stores[-1].shop == "Out" and not half.stores[-1].counts
+    assert four.winner is None and "Only D" in four.message
+    assert "2 kg" in r.more and "1 kg" not in r.more
+    assert find.compare({"product_results": {"title": "iPhone 18 Pro 256 GB", "stores": [shop("A", 9, "iPhone"), shop("B", 8, "iPhone")]}}, "", "INR").options == []

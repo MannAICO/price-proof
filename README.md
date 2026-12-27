@@ -32,6 +32,7 @@ AI can read such a page, but it can also misread a number, and a wrong price is 
 - **SerpApi searches Google Shopping.** You pick the exact product, and it lists the shops that sell that one.
 - **Plain Python compares them** ([find.py](backend/app/find.py)): it adds delivery, and uses the price for 1 kg when one
   shop sells 1 kg and another 2 kg.
+- **Pick your pack size.** Each size (500 g, 1 kg, 2 kg...) has its own cheapest shop.
 - **Some prices can't win:** out of stock, used, or less than half the usual price (it may be fake or a different size).
 - A case, another size, or a Pro Max when you asked for a Pro is kept apart from the matches.
 - The same search within three hours doesn't use the free limit again.
@@ -131,7 +132,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 55 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 56 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

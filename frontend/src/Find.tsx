@@ -13,6 +13,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
   const [stores, setStores] = useState<Stores | null>(null)
   const [others, setOthers] = useState(false)
   const [left, setLeft] = useState(false)
+  const [size, setSize] = useState<number | null>(null)          // null: all sizes
   const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -28,14 +29,16 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     setBusy('')
   }
   const show = (f: Found) => { setFound(f); setStores(null); setOthers(false); if (f.from_photo) { setName(f.query); setPhoto(null) } }
-  const look = () => run('find', async () => {
+  const look = (text = name) => run('find', async () => {
     const f = new FormData()
-    if (photo) f.append('photo', photo); else f.append('name', name)
+    if (photo) f.append('photo', photo); else f.append('name', text)
     f.append('country', country); f.append('code', code)
     show(await api<Found>('/api/find', { method: 'POST', body: f })); if (photo) keepCode(code)
   })
   const open = (i: Item) => run(i.token, async () => {
-    setLeft(false); setStores(await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country: found!.country, code, example: found!.example }))
+    setLeft(false)
+    const r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country: found!.country, code, query: found!.query, example: found!.example })
+    setSize(r.chosen); setStores(r)
   })
   const pick = (f?: File) => {
     if (!f) return
@@ -52,15 +55,20 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
         : i.link && <a className="btn" href={i.link} target="_blank" rel="noopener noreferrer">Open shop</a>}
     </li>)
 
-  const cur = stores?.currency ?? 'INR', win = stores?.winner != null ? stores.stores[stores.winner] : null
-  const small = stores?.small != null ? stores.stores[stores.small] : null
-  const good = stores?.stores.filter(s => s.counts) ?? [], bad = stores?.stores.filter(s => !s.counts) ?? []
+  const one = stores && size !== null ? stores.options[size] : null, view = one ?? stores
+  const cur = stores?.currency ?? 'INR', win = view?.winner != null ? view.stores[view.winner] : null
+  const small = !one && stores?.small != null ? stores.stores[stores.small] : null, perUnit = !one && !!stores?.by_unit
+  const good = view?.stores.filter(s => s.counts) ?? [], bad = view?.stores.filter(s => !s.counts) ?? []
+  const otherSize = (v: string) => {                                       // no shop here has it: search for it
+    const text = `${stores!.title.replace(/\(?\b\d+(\.\d+)?\s*(kg|g|gm|ml|l|litres?|lbs?)\b\)?/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 100)} ${v}`
+    setName(text); look(text)
+  }
   const delivery = (s: Store) => s.delivery === null ? 'Delivery cost not shown' : Number(s.delivery) ? `Includes ${money(s.delivery, cur)} delivery` : 'Free delivery'
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
-      <div><b>{s.shop}</b><span>{stores!.by_unit && s.size ? `${s.size} pack. ` : ''}{delivery(s)}</span>
+      <div><b>{s.shop}</b><span>{perUnit && s.size ? `${s.size} pack. ` : ''}{delivery(s)}</span>
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
-      <p><b>{money(s.total, cur)}</b>{stores!.by_unit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
+      <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
       {s.link ? <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">Open shop</a> : <i />}
     </li>)
   return (
@@ -84,10 +92,16 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
         {stores ? <div className="stores">
           <button className="link" onClick={() => setStores(null)}>Choose a different product</button>
           <h3>{stores.title}</h3>
-          {win && <div className="answer"><span>Cheapest shop</span><strong>{win.shop}</strong>
-            <p>{stores.by_unit && win.unit ? <>{money(win.total, cur)} for the {win.size} pack. That is {money(win.unit.price, cur)} for {win.unit.per}.</> : <>You pay {money(win.total, cur)}.</>}</p>
+          {(stores.options.length > 1 || (stores.options.length === 1 && stores.more.length > 0)) && <div className="sizes" role="group" aria-label="Pack size">
+            <button aria-pressed={size === null} onClick={() => { setSize(null); setLeft(false) }}>All sizes</button>
+            {stores.options.map((o, k) => <button key={o.size} aria-pressed={size === k} onClick={() => { setSize(k); setLeft(false) }}>{o.size}</button>)}
+            {!found?.example && stores.more.length > 0 && <select aria-label="Search for another size" value="" disabled={!!busy} onChange={e => otherSize(e.target.value)}>
+              <option value="" disabled>{busy === 'find' ? 'Searching…' : 'Other size'}</option>{stores.more.map(m => <option key={m}>{m}</option>)}</select>}
+          </div>}
+          {win && <div className="answer"><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong>
+            <p>{perUnit && win.unit ? <>{money(win.total, cur)} for the {win.size} pack. That is {money(win.unit.price, cur)} for {win.unit.per}.</> : <>You pay {money(win.total, cur)}.</>}</p>
             {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}
-          {stores.message && <p className="note">{stores.message}</p>}
+          {view!.message && <p className="note">{view!.message}</p>}
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}

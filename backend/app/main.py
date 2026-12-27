@@ -134,6 +134,7 @@ def find_product(request: Request, name: Annotated[str, Form(max_length=120)] = 
 class StoresIn(BaseModel):
     token: str = Field(min_length=4, max_length=6000, pattern=r"^[\w=+/.%-]+$")
     title: str = Field("", max_length=200)
+    query: str = Field("", max_length=120)
     country: str = "in"
     code: str = Field("", max_length=100)
     example: bool = False
@@ -151,7 +152,7 @@ def find_stores(request: Request, body: StoresIn) -> find.Stores:
         raise HTTPException(422, "Please choose a country from the list")
     limit(request, "find", 15)
     try:
-        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1], has_code(body.code))
+        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1], has_code(body.code), body.query)
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
 

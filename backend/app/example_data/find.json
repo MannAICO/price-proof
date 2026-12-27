@@ -85,6 +85,41 @@
       "details_and_offers": [
        "Out of stock"
       ]
+     },
+     {
+      "name": "Kartwise",
+      "title": "PeakForm Whey Protein Chocolate 500 g",
+      "extracted_price": 1349,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "FitBasket",
+      "title": "PeakForm Whey Protein Chocolate 500 g",
+      "extracted_price": 1249,
+      "shipping_extracted": 80,
+      "details_and_offers": []
+     },
+     {
+      "name": "Kartwise",
+      "title": "PeakForm Whey Protein Chocolate 2 kg",
+      "extracted_price": 4399,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "ShopNest",
+      "title": "PeakForm Whey Protein Chocolate 4 kg",
+      "extracted_price": 8399,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "Kartwise",
+      "title": "PeakForm Whey Protein Chocolate 4 kg",
+      "extracted_price": 8299,
+      "shipping_extracted": 0,
+      "details_and_offers": []
      }
     ]
    }

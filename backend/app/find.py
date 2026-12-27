@@ -79,6 +79,14 @@ class Store(BaseModel):
     counts: bool = True                 # can it be the cheapest?
 
 
+class Option(BaseModel):
+    """One pack size, with its own cheapest shop."""
+    size: str
+    stores: list[Store]
+    winner: Optional[int] = None
+    message: str = ""
+
+
 class Stores(BaseModel):
     title: str
     currency: str
@@ -88,6 +96,9 @@ class Stores(BaseModel):
     small: Optional[int] = None         # the least you can pay today, when the winner is a bigger pack
     saving: Optional[Decimal] = None
     message: str = ""
+    options: list[Option] = []
+    chosen: Optional[int] = None        # the size that was asked for
+    more: list[str] = []                # usual sizes that no shop in this list has
 
 
 # ---- pack sizes
@@ -143,6 +154,10 @@ def _unit(price: Decimal, size) -> Unit | None:
     if not size or size[1] < Decimal("0.02"):
         return None
     return Unit(price=(price / size[1]).quantize(Decimal("0.01"), ROUND_HALF_UP), per=f"1 {size[0]}")
+
+
+USUAL = {"kg": ["100 g", "200 g", "250 g", "500 g", "1 kg", "2 kg", "3 kg", "4 kg", "5 kg", "8 kg", "10 kg"],
+         "litre": ["100 ml", "200 ml", "250 ml", "500 ml", "1 litre", "2 litres", "5 litres"]}
 
 
 def _alike(a, b) -> bool:
@@ -273,11 +288,11 @@ def search(query: str, country: str, from_photo: bool = False, owner: bool = Tru
     return Found(query=query, country=country, currency=COUNTRIES[country][1], items=items(data, query), from_photo=from_photo)
 
 
-def stores(token: str, title: str, currency: str, owner: bool = True) -> Stores:
-    return compare(_call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner), title, currency)
+def stores(token: str, title: str, currency: str, owner: bool = True, query: str = "") -> Stores:
+    return compare(_call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner), title, currency, query)
 
 
-def compare(data: dict, title: str, currency: str) -> Stores:
+def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     product = data.get("product_results") or {}
     title = str(product.get("title") or title)[:200]
     main, out = size_of(title), []
@@ -339,12 +354,50 @@ def compare(data: dict, title: str, currency: str) -> Stores:
         res.saving = worth(ok[-1]) - worth(ok[0])
         if ok[0].delivery is None:
             res.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
+    res.options = by_size(out, main)
+    kinds = {z[0] for z in map(size_of, (o.size for o in res.options)) if z}
+    if len(kinds) == 1:
+        res.more = [u for u in USUAL.get(kinds.pop(), []) if not any(_alike(size_of(u), size_of(o.size)) for o in res.options)]
+    asked = size_of(query)
+    res.chosen = next((i for i, o in enumerate(res.options) if _alike(size_of(o.size), asked)), None)
     return res
+
+
+def by_size(out: list[Store], main) -> list[Option]:
+    """The same shops, one group for each pack size. Inside a group, what you pay decides."""
+    groups: list[tuple[tuple, list[Store]]] = []
+    for s in out:
+        z = size_of(s.title) or main
+        if not z or any("size looks wrong" in w for w in s.warnings):
+            continue
+        s = s.model_copy(deep=True)
+        if "A different or unknown size" in s.warnings:                     # inside its own group the size is right
+            s.warnings.remove("A different or unknown size")
+            s.counts = not any(w.startswith(("Out of", "Not new", "Far cheaper")) for w in s.warnings)
+        home = next((g for z2, g in groups if _alike(z, z2)), None)
+        home.append(s) if home is not None else groups.append((z, [s]))
+    result = []
+    for z, g in sorted(groups, key=lambda x: (x[0][0], x[0][1])):
+        g.sort(key=lambda s: (not s.counts, s.total))
+        ok = [s for s in g if s.counts]
+        o = Option(size=_show(z), stores=g)
+        if not ok:
+            o.message = "No shop with a price that can be trusted has this size."
+        elif len(ok) == 1:
+            o.message = f"Only {ok[0].shop} has this size here, so there is nothing to compare with."
+        elif ok[0].total == ok[1].total:
+            o.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
+        else:
+            o.winner = 0
+            if ok[0].delivery is None:
+                o.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
+        result.append(o)
+    return result
 
 
 def example(token: str = "") -> Found | Stores:
     """A made-up search result, worked out by the same code."""
     d = json.loads(SAMPLE.read_text())
     if token:
-        return compare(d["stores"][token], "", "INR")
+        return compare(d["stores"][token], "", "INR", d["query"])
     return Found(query=d["query"], country="in", currency="INR", items=items(d["search"], d["query"]), example=True)
