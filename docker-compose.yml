@@ -9,5 +9,6 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:local@db:5432/priceproof
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      SERPAPI_KEY: ${SERPAPI_KEY:-}
       ADMIN_TOKEN: ${ADMIN_TOKEN:-local-owner}
     depends_on: {db: {condition: service_healthy}}
