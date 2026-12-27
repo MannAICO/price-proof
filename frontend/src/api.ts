@@ -25,6 +25,10 @@ export interface Found { query: string; country: string; currency: string; items
 export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; unit: Unit | null; link: string; warnings: string[]; counts: boolean }
 export interface Stores { title: string; currency: string; stores: Store[]; winner: number | null; by_unit: boolean; saving: string | null; message: string }
 
+/** A code that worked is remembered in this browser only. */
+export const oldCode = () => { try { return localStorage.getItem('code') ?? '' } catch { return '' } }
+export const keepCode = (v: string) => { try { if (v) localStorage.setItem('code', v) } catch { /* private window */ } }
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let r: Response
   try { r = await fetch(path, init) } catch { throw new Error("The app can't be reached. Check your connection and try again.") }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, type Config, type Result, type Score } from './api'
+import { api, keepCode, oldCode, type Config, type Result, type Score } from './api'
 import Answer from './Answer'
 import Find from './Find'
 
@@ -10,7 +10,7 @@ export default function App() {
   const [score, setScore] = useState<Score>({})
   const [files, setFiles] = useState<File[]>([])
   const [thumbs, setThumbs] = useState<string[]>([])
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(oldCode)
   const [team, setTeam] = useState(false)
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
@@ -39,7 +39,7 @@ export default function App() {
     setBusy('read'); setErr('')
     const f = new FormData()
     files.forEach(x => f.append('files', x)); f.append('team', String(team)); f.append('code', code)
-    try { setOut({ result: await api<Result>('/api/read', { method: 'POST', body: f }), images: thumbs }) } catch (e: any) { setErr(e.message) }
+    try { setOut({ result: await api<Result>('/api/read', { method: 'POST', body: f }), images: thumbs }); keepCode(code) } catch (e: any) { setErr(e.message) }
     setBusy('')
   }
 
@@ -84,7 +84,7 @@ export default function App() {
             {files.length > 0 && <ul className="files">{files.map((f, i) => (
               <li key={i}><img src={thumbs[i]} alt="" /><span>{f.name}</span><button className="link" onClick={() => setFiles(files.filter((_, j) => j !== i))}>Remove</button></li>))}</ul>}
             <p className="warn"><b>Hide your name, address and order details first.</b> The pictures go to Google's Gemini. On its free plan, Google may use them and people may look at them. This app doesn't save them. For adults only.</p>
-            {cfg?.needs_code && <label>Access code<input value={code} onChange={e => setCode(e.target.value)} placeholder="Ask the owner for a code" autoComplete="off" /></label>}
+            {cfg?.needs_code && <label>Access code<input type="password" value={code} onChange={e => setCode(e.target.value)} placeholder="Ask the owner for a code" autoComplete="off" /></label>}
             <label className="tick"><input type="checkbox" checked={team} onChange={e => setTeam(e.target.checked)} /> <span>Use the team of three AI agents. Slower: one reads, one checks the product, one looks for mistakes</span></label>
             <button className="btn main" disabled={!files.length || !!busy} onClick={read}>{busy === 'read' ? 'Reading. This can take a minute or two…' : 'Find the real price'}</button>
           </>}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, money, send, type Config, type Found, type Item, type Stores } from './api'
+import { api, keepCode, money, send, type Config, type Found, type Item, type Stores } from './api'
 
 /** A photo or a name in, the cheapest shops out. */
 export default function Find({ cfg, code, setCode }: { cfg: Config; code: string; setCode: (v: string) => void }) {
@@ -31,7 +31,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     const f = new FormData()
     if (photo) f.append('photo', photo); else f.append('name', name)
     f.append('country', country); f.append('code', code)
-    show(await api<Found>('/api/find', { method: 'POST', body: f }))
+    show(await api<Found>('/api/find', { method: 'POST', body: f })); keepCode(code)
   })
   const open = (i: Item) => run(i.token, async () =>
     setStores(await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country: found!.country, code, example: found!.example })))
@@ -63,7 +63,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
             <input aria-label="Product name" value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="Type a product, like MuscleBlaze whey 1 kg" /></>}
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
           <select aria-label="Country" value={country} onChange={e => setCountry(e.target.value)}>{cfg.countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
-          {cfg.needs_code && <input className="code" aria-label="Access code" value={code} onChange={e => setCode(e.target.value)} placeholder="Access code" autoComplete="off" />}
+          {cfg.needs_code && <input className="code" type="password" aria-label="Access code" value={code} onChange={e => setCode(e.target.value)} placeholder="Access code" autoComplete="off" />}
           <button className="btn main" disabled={!!busy || (!photo && !name.trim())}>{busy === 'find' ? 'Searching…' : 'Search shops'}</button>
         </form>
         <p className="soft">A photo goes to Google's Gemini, which may use it on the free plan, so don't include people or addresses. The product name goes to SerpApi. {cfg.searches_left} searches left today. </p>
