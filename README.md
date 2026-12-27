@@ -132,7 +132,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 61 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 62 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

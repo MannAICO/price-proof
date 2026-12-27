@@ -72,7 +72,8 @@ def test_no_winner_without_a_second_shop_or_when_equal():
 
 def test_unsafe_links_are_dropped():
     r = run(shop("A", 2000) | {"link": "javascript:alert(1)"}, shop("B", 2100))
-    assert r.stores[0].link == ""
+    assert r.stores[0].link.startswith("https://www.google.com/search?q=A+") and find._link("http://x.example") == ""
+    assert find._link("https://a.example/p?q=it's 1 kg") == "https://a.example/p?q=it%27s%201%20kg"
 
 
 @pytest.fixture
@@ -206,3 +207,14 @@ def test_another_size_stays_on_the_product(client, serp):
     o = client.post("/api/find/size", json={"title": "MuscleBlaze Biozyme Whey Protein PR 1 kg", "size": "8 kg"}).json()
     assert o["stores"] == [] and "8 kg" in o["message"]
     assert client.post("/api/find/size", json={"title": "whey", "size": "9999 kg"}).status_code == 422
+
+
+def test_every_shop_can_be_opened(client, serp, monkeypatch):
+    serp.data = {"product_results": {"stores": [
+        {"name": "24gram", "title": "Whey 1 kg", "link": "https://24gram.example/one"}, {"name": "24gram", "title": "Whey 2 kg", "link": "https://24gram.example/two"}]}}
+    ask = lambda shop: client.post("/api/find/link", json={"token": "abc123", "shop": shop, "title": "Whey 2 kg"}).json()["link"]
+    assert ask("24gram") == "https://24gram.example/two"
+    assert ask("JioMart") == "https://www.google.com/search?q=JioMart+Whey+2+kg"
+    find._cache.clear()
+    monkeypatch.setattr(config, "SEARCH_LIMIT", 0)                           # no searches left: still a useful link
+    assert ask("24gram").startswith("https://www.google.com/search")

@@ -66,13 +66,21 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     const options = [...stores!.options, o].sort((a, b) => amount(a.size) - amount(b.size))
     setStores({ ...stores!, options, more: stores!.more.filter(m => m !== v) }); setSize(options.indexOf(o)); setLeft(false)
   })
+  async function go(s: Store) {                                           // the tab opens at once, or the browser blocks it
+    const tab = window.open('', '_blank')
+    if (tab) { tab.opener = null; tab.document.body.textContent = `Opening ${s.shop}…` }
+    let link = s.link
+    try { link = (await send<{ link: string }>('/api/find/link', { token: s.token, shop: s.shop, title: s.title, code })).link } catch { /* the Google search still works */ }
+    if (tab) tab.location.replace(link); else location.assign(link)
+  }
   const delivery = (s: Store) => s.delivery === null ? 'Delivery cost not shown' : Number(s.delivery) ? `Includes ${money(s.delivery, cur)} delivery` : 'Free delivery'
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
       <div><b>{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
       <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
-      {s.link ? <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">{/^https:\/\/www\.google\./.test(s.link) ? 'See offer' : 'Open shop'}</a> : <i />}
+      {found!.example ? <i /> : s.token ? <button className="btn" onClick={() => go(s)}>Open shop</button>
+        : <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
     </li>)
   return (
     <section className="find">

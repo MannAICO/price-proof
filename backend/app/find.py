@@ -16,6 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from statistics import median
 from typing import Optional
+from urllib.parse import quote, quote_plus
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -76,6 +77,7 @@ class Store(BaseModel):
     known: bool = False                 # the shop itself says this size
     unit: Optional[Unit] = None
     link: str = ""
+    token: str = ""                     # no direct link yet: this gets it when someone clicks
     warnings: list[str] = []
     counts: bool = True                 # can it be the cheapest?
 
@@ -249,7 +251,27 @@ def _call(params: dict, owner: bool) -> dict:
 
 
 def _link(v) -> str:
-    return v if isinstance(v, str) and re.match(r"https://[^\s\"'<>]+$", v) else ""
+    """Only web addresses. Odd characters are written safely, so a real link isn't lost because of a space."""
+    if not isinstance(v, str) or not re.match(r"https://[\w.-]+(/|\?|$)", v):
+        return ""
+    return quote(v, safe=":/?&=#%+,;@!$*()[]~-._|")
+
+
+def on_google(shop: str, title: str) -> str:
+    """When there is no link to the shop's page: a search that finds this product at this shop."""
+    return f"https://www.google.com/search?q={quote_plus(f'{shop} {title}'[:180])}"
+
+
+def shop_link(token: str, shop: str, title: str, owner: bool) -> str:
+    """The shop's own page. It takes one search, so it's looked up only when someone clicks."""
+    try:
+        data = _call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner)
+    except ReaderError:                                                     # limit reached or no answer: still take them somewhere useful
+        return on_google(shop, title)
+    same = [s for s in (data.get("product_results") or {}).get("stores") or [] if str(s.get("name") or "").strip().lower() == shop.strip().lower() and _link(s.get("link"))]
+    want = size_of(title)
+    same.sort(key=lambda s: not _alike(size_of(str(s.get("title") or "")), want))
+    return _link(same[0]["link"]) if same else on_google(shop, title)
 
 
 def _money(v) -> Decimal | None:
@@ -316,10 +338,11 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
                 and not re.search(r"\b(over|above|orders? of)\b", notes, re.I):
             ship = Decimal(0)
         link = _link(s.get("link"))
+        safe = link or on_google(str(s.get("name") or ""), name or title)
         own, total = size_of(name) or size_in_link(link), price + (ship or 0)
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
-                   size=_show(size), known=bool(own), unit=_unit(total, size), link=link)
+                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe)
         if re.search(r"out of stock|sold out|unavailable", notes, re.I):
             st.warnings.append("Out of stock"); st.counts = False
         if m := _USED.search(f"{name} {notes}"):
@@ -436,7 +459,7 @@ def other_size(title: str, size: str, country: str, owner: bool = True) -> Optio
             continue
         free = re.search(r"\bfree\b", str(r.get("delivery") or ""), re.I) and not re.search(r"\b(over|above|orders? of)\b", str(r.get("delivery")), re.I)
         s = Store(shop=str(r.get("source") or "Unknown shop")[:60], title=t, price=price, delivery=Decimal(0) if free else None, total=price,
-                  size=_show(want), known=True, link=_link(r.get("product_link")))
+                  size=_show(want), known=True, link=on_google(str(r.get("source") or ""), t), token=str(r.get("immersive_product_page_token") or ""))
         if s.shop not in best or s.total < best[s.shop].total:
             best[s.shop] = s
     found = list(best.values())

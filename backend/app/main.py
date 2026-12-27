@@ -176,6 +176,19 @@ def find_size(request: Request, body: SizeIn) -> find.Option:
         raise HTTPException(e.status, str(e))
 
 
+class LinkIn(BaseModel):
+    token: str = Field(min_length=4, max_length=6000, pattern=r"^[\w=+/.%-]+$")
+    shop: str = Field(max_length=60)
+    title: str = Field(max_length=200)
+    code: str = Field("", max_length=100)
+
+
+@app.post("/api/find/link")
+def find_link(request: Request, body: LinkIn) -> dict:
+    limit(request, "link", 30)
+    return {"link": find.shop_link(body.token, body.shop, body.title, has_code(body.code))}
+
+
 class PriceIn(BaseModel):
     shots: list[Shot] = Field(min_length=1, max_length=3)
     accepted: bool = False
