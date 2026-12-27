@@ -66,7 +66,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
   const delivery = (s: Store) => s.delivery === null ? 'Delivery cost not shown' : Number(s.delivery) ? `Includes ${money(s.delivery, cur)} delivery` : 'Free delivery'
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
-      <div><b>{s.shop}</b><span>{perUnit && s.size ? `${s.size} pack. ` : ''}{delivery(s)}</span>
+      <div><b>{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
       <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
       {s.link ? <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">Open shop</a> : <i />}

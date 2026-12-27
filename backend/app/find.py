@@ -73,6 +73,7 @@ class Store(BaseModel):
     delivery: Optional[Decimal] = None  # None: the shop didn't say
     total: Decimal
     size: str = ""
+    known: bool = False                 # the shop itself says this size
     unit: Optional[Unit] = None
     link: str = ""
     warnings: list[str] = []
@@ -138,6 +139,14 @@ def size_of(title: str) -> tuple[str, Decimal] | None:
             pack = re.search(r"\bpack of (\d{1,2})\b", title, re.I)
             return kind, best[kind] * (int(pack[1]) if pack and int(pack[1]) else 1)
     return None
+
+
+def size_in_link(link: str) -> tuple[str, Decimal] | None:
+    """Many shops leave the size out of the title but not out of the address: /biozyme-whey-2-kg-chocolate"""
+    path = re.sub(r"%20|\+", "-", link.split("?")[0].split("//", 1)[-1].partition("/")[2])
+    path = re.sub(r"(?<!\d)(0)[-_](\d)[-_]?(?=kg|l\b)", r"\1.\2 ", path)          # 0-5-kg is 0.5 kg
+    got = size_of(re.sub(r"[-_/]", " ", path))
+    return got if got and got[1] <= (30 if got[0] != "piece" else 500) else None
 
 
 def _show(size: tuple[str, Decimal] | None) -> str:
@@ -306,9 +315,11 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         if ship is None and re.search(r"\bfree\b[^.]{0,20}\b(delivery|shipping)\b", f"{s.get('shipping') or ''} {notes}", re.I) \
                 and not re.search(r"\b(over|above|orders? of)\b", notes, re.I):
             ship = Decimal(0)
-        size, total = size_of(name) or main, price + (ship or 0)
+        link = _link(s.get("link"))
+        own, total = size_of(name) or size_in_link(link), price + (ship or 0)
+        size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
-                   size=_show(size), unit=_unit(total, size), link=_link(s.get("link")))
+                   size=_show(size), known=bool(own), unit=_unit(total, size), link=link)
         if re.search(r"out of stock|sold out|unavailable", notes, re.I):
             st.warnings.append("Out of stock"); st.counts = False
         if m := _USED.search(f"{name} {notes}"):
@@ -317,14 +328,20 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             st.warnings.append("Delivery cost not shown")
         out.append(st)
 
-    sizes = [size_of(s.title) or main for s in out]
+    if any(s.known for s in out):                                           # one entry can mix sizes, so don't assume the missing ones
+        for s in out:
+            if not s.known:
+                s.size, s.unit = "", None
+                if main or len({s2.size for s2 in out if s2.known}) > 1:
+                    s.warnings.append("Pack size not shown"); s.counts = False
+    sizes = [size_of(s.size) for s in out]
     mixed = any(a and b and not _alike(a, b) for a in sizes for b in sizes)
     pers = [s.unit.per for s in out if s.counts and s.unit]
     per = max(set(pers), key=pers.count) if pers else ""
     by_unit = mixed and pers.count(per) >= 2
     if by_unit:
         for s in out:
-            if not s.unit or s.unit.per != per:
+            if (not s.unit or s.unit.per != per) and "Pack size not shown" not in s.warnings:
                 s.warnings.append("Pack size not shown"); s.counts = False
     elif mixed:                                               # sizes can't be compared: keep only the asked size
         for s, z in zip(out, sizes):
@@ -352,9 +369,11 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         least = min(ok, key=lambda s: s.total)
         res.small = out.index(least) if by_unit and least.total < ok[0].total else None
         res.saving = worth(ok[-1]) - worth(ok[0])
-        if ok[0].delivery is None:
+        if not by_unit and worth(ok[0]) < median(map(worth, ok)) * Decimal("0.7"):
+            res.message = "This is much cheaper than the other shops. Check the pack size or model on the shop's page before you pay."
+        elif ok[0].delivery is None:
             res.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
-    res.options = by_size(out, main)
+    res.options = by_size(out)
     kinds = {z[0] for z in map(size_of, (o.size for o in res.options)) if z}
     if len(kinds) == 1:
         res.more = [u for u in USUAL.get(kinds.pop(), []) if not any(_alike(size_of(u), size_of(o.size)) for o in res.options)]
@@ -363,11 +382,11 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     return res
 
 
-def by_size(out: list[Store], main) -> list[Option]:
+def by_size(out: list[Store]) -> list[Option]:
     """The same shops, one group for each pack size. Inside a group, what you pay decides."""
     groups: list[tuple[tuple, list[Store]]] = []
     for s in out:
-        z = size_of(s.title) or main
+        z = size_of(s.size)
         if not z or any("size looks wrong" in w for w in s.warnings):
             continue
         s = s.model_copy(deep=True)
@@ -389,7 +408,11 @@ def by_size(out: list[Store], main) -> list[Option]:
             o.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
         else:
             o.winner = 0
-            if ok[0].delivery is None:
+            if ok[0].total < median(s.total for s in ok) * Decimal("0.7"):
+                o.message = "This is much cheaper than the other shops. Check the pack size on the shop's page before you pay."
+            elif not any(s.known for s in ok):
+                o.message = "The shops don't say the pack size. Check it before you pay."
+            elif ok[0].delivery is None:
                 o.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
         result.append(o)
     return result

@@ -176,3 +176,18 @@ def test_each_pack_size_has_its_own_cheapest_shop():
     assert four.winner is None and "Only D" in four.message
     assert "2 kg" in r.more and "1 kg" not in r.more
     assert find.compare({"product_results": {"title": "iPhone 18 Pro 256 GB", "stores": [shop("A", 9, "iPhone"), shop("B", 8, "iPhone")]}}, "", "INR").options == []
+
+
+def test_a_missing_size_is_not_guessed():
+    """From a real search: 1 kg at 3,099 was listed with 5,999, which were probably 2 kg packs that didn't say so."""
+    r = run(shop("A", 3099, "Whey 1 kg"), shop("B", 3249, "Whey 1kg"), shop("C", 5999, "Whey"), shop("D", 5899, "Whey") | dict(link="https://d.example/whey-2-kg-chocolate?x=9kg"))
+    assert [(o.size, [s.shop for s in o.stores]) for o in r.options] == [("1 kg", ["A", "B"]), ("2 kg", ["D"])]
+    assert next(s for s in r.stores if s.shop == "C").warnings[-1] == "Pack size not shown"
+    r = run(shop("A", 3099, "Whey"), shop("B", 5999, "Whey"), shop("C", 5999, "Whey"))
+    assert "Check the pack size" in r.options[0].message
+
+
+@pytest.mark.parametrize("link,want", [("https://a.example/p/whey-0-5-kg", "0.5"), ("https://a.example/whey-1-kg-2-2-lb/", "1"), ("https://a.example/p/itm77812", None)])
+def test_size_in_the_link(link, want):
+    got = find.size_in_link(link)
+    assert got == (("kg", Decimal(want)) if want else None)
