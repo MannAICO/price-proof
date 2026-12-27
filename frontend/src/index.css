@@ -3,7 +3,7 @@
 :focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px }
 mark { background: linear-gradient(transparent 12%, var(--mark) 12% 90%, transparent 90%); color: inherit; padding: 0 .12em; margin: 0 -.06em }
 .page { max-width: 1180px; margin: 0 auto; padding: 0 20px 48px }
-nav { display: flex; justify-content: space-between; align-items: center; padding: 18px 0 } nav a { color: inherit }
+nav { display: flex; justify-content: space-between; align-items: center; padding: 18px 0 } nav a, .stores a { color: inherit }
 .logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; border: 0; background: none; padding: 0; text-decoration: none }
 h1 { font-weight: 800; letter-spacing: -.03em; line-height: 1.08; text-wrap: balance } h2 { font-size: 19px; margin: 0 0 8px; letter-spacing: -.01em } h3 { font-size: 15px; margin: 18px 0 6px }
 .hero { padding: 34px 0 30px; max-width: 780px } .hero h1 { font-size: clamp(36px, 6.4vw, 66px); margin: 0 0 16px } .hero p { font-size: 18px; margin: 0; max-width: 60ch }
@@ -33,3 +33,9 @@ details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px
 .key { font-size: 13px; color: var(--soft); margin: 10px 0 0 } .key .box { position: static; display: inline-block; width: 22px; height: 12px; margin: 0 4px 0 0; vertical-align: -1px } .key .box.check { margin-left: 14px } .own { max-width: 360px }
 @media (max-width: 600px) { .who { min-width: 0; font-size: 14px } .who th, .who td { padding: 8px 6px } .who th:first-child { padding-left: 12px } .cell { font-size: 14px; padding: 3px 5px; margin-left: -5px } .res { font-size: 12.5px } }
 @media (max-width: 860px) { .start, .work, .score { grid-template-columns: minmax(0, 1fr) } .shot { position: static } .hero { padding-top: 14px } .view > .big { width: 230% } }
+
+.find { background: var(--paper); border-radius: 14px; padding: 22px } .find form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center } .find form > input { flex: 1 1 260px; min-width: 0; padding: 11px 12px } .find form > input.code { flex: 0 1 140px } .find select, .find .btn { padding: 11px 14px } .find .btn { color: inherit; text-decoration: none; white-space: nowrap } .find .btn.main { width: auto; color: #fff } .or { color: var(--soft) } .step { margin: 34px 0 12px }
+.mine { flex: 1 1 260px; display: flex; gap: 10px; align-items: center; min-width: 0 } .mine img { width: 46px; height: 46px; object-fit: cover; border-radius: 6px } .mine span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.find h3 { font-size: 18px; margin: 20px 0 4px } .hits { list-style: none; padding: 0; margin: 0 0 12px } .hit { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line) } .hit > div { flex: 1; min-width: 0 } .hit img { width: 56px; height: 56px; object-fit: contain; flex: none } .hit span, .hit small { display: block; font-size: 14px } .hit small, .stores th small { color: var(--warn); font-weight: 400 }
+.stores { margin-top: 18px } .stores .lead { margin: 6px 0 10px } .stores small { display: block; font-size: 14px; font-weight: 400 } .stores .who { min-width: 0 } .stores td { font-variant-numeric: tabular-nums } .stores .out td { color: var(--soft) } .best { background: var(--mark); font-weight: 700; padding: 2px 6px; margin-left: -6px; border-radius: 4px }
+@media (max-width: 600px) { .hit { flex-wrap: wrap } .hit .btn { width: 100%; text-align: center } .find form > * { flex: 1 1 100% !important } .or, .wide { display: none } .stores .who th, .stores .who td { padding: 8px 4px; font-size: 13px } .stores .who th:first-child { padding-left: 8px } .stores th small { font-size: 12px } }

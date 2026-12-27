@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, examples, gemini, memory, pipeline
+from . import config, examples, find, gemini, memory, pipeline
 from .models import Pay, Result, Shot, Timing
 
 app = FastAPI(title="PriceProof", version="1.0.0")
@@ -46,20 +46,21 @@ async def headers(request: Request, call_next):
     r.headers["Referrer-Policy"] = "no-referrer"
     r.headers["X-Frame-Options"] = "DENY"
     if not request.url.path.startswith(("/docs", "/openapi")):
-        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+        r.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' blob: data: https://serpapi.com https://*.gstatic.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
     return r
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "reader": bool(config.GEMINI_API_KEY), "memory": memory.on()}
+    return {"status": "ok", "reader": bool(config.GEMINI_API_KEY), "memory": memory.on(), "search": bool(config.SERPAPI_KEY)}
 
 
 @app.get("/api/config")
 def get_config() -> dict:
     return {"uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "memory": memory.on(),
             "model": config.GEMINI_MODEL if config.GEMINI_API_KEY else None, "left": gemini.left(), "max_files": config.MAX_FILES,
-            "examples": examples.names()}
+            "examples": examples.names(), "search": bool(config.SERPAPI_KEY), "searches_left": find.left(),
+            "countries": [{"code": k, "name": v[0]} for k, v in find.COUNTRIES.items()]}
 
 
 @app.get("/api/examples/{name}", response_model=Result)
@@ -71,12 +72,16 @@ def get_example(name: str) -> Result:
         raise HTTPException(404, "No such example")
 
 
-@app.post("/api/read", response_model=Result)
-def read(request: Request, files: Annotated[list[UploadFile], File()], team: Annotated[bool, Form()] = False,
-         code: Annotated[str, Form()] = "") -> Result:
+def need_code(request: Request, code: str) -> None:
     if config.UPLOAD_CODE and not same(code, config.UPLOAD_CODE):
         limit(request, "code", 10)
         raise HTTPException(403, "That code isn't right. You can still try the examples.")
+
+
+@app.post("/api/read", response_model=Result)
+def read(request: Request, files: Annotated[list[UploadFile], File()], team: Annotated[bool, Form()] = False,
+         code: Annotated[str, Form()] = "") -> Result:
+    need_code(request, code)
     if not 1 <= len(files) <= config.MAX_FILES:
         raise HTTPException(422, f"Please add 1 to {config.MAX_FILES} screenshots")
     limit(request, "read", 12)
@@ -85,6 +90,62 @@ def read(request: Request, files: Annotated[list[UploadFile], File()], team: Ann
         return pipeline.run(data, team)
     except pipeline.BadImage as e:
         raise HTTPException(422, str(e))
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/find/example", response_model=find.Found)
+def find_example() -> find.Found:
+    return find.example()
+
+
+@app.post("/api/find", response_model=find.Found)
+def find_product(request: Request, name: Annotated[str, Form(max_length=120)] = "", country: Annotated[str, Form()] = "in",
+                 code: Annotated[str, Form()] = "", photo: Annotated[Optional[UploadFile], File()] = None) -> find.Found:
+    """A photo or a name in, matching products out."""
+    need_code(request, code)
+    if country not in find.COUNTRIES:
+        raise HTTPException(422, "Please choose a country from the list")
+    name = " ".join(name.split())
+    if not name and photo is None:
+        raise HTTPException(422, "Add a photo or type the product name")
+    limit(request, "find", 15)
+    try:
+        if not config.SERPAPI_KEY:
+            raise gemini.ReaderError("Searching shops isn't switched on here. Please try the example.", 503)
+        if not name:
+            img = pipeline.open_image(photo.file.read(config.MAX_BYTES + 1))        # type: ignore[union-attr]
+            img.thumbnail((1600, 1600))
+            return find.search(find.see(pipeline.png(img)), country, True)
+        return find.search(name, country)
+    except pipeline.BadImage as e:
+        raise HTTPException(422, str(e))
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
+
+
+class StoresIn(BaseModel):
+    token: str = Field(min_length=4, max_length=6000, pattern=r"^[\w=+/.%-]+$")
+    title: str = Field("", max_length=200)
+    country: str = "in"
+    code: str = Field("", max_length=100)
+    example: bool = False
+
+
+@app.post("/api/find/stores", response_model=find.Stores)
+def find_stores(request: Request, body: StoresIn) -> find.Stores:
+    """Every shop that sells the chosen product, cheapest first."""
+    if body.example:
+        try:
+            return find.example(body.token)
+        except KeyError:
+            raise HTTPException(404, "No such example")
+    need_code(request, body.code)
+    if body.country not in find.COUNTRIES:
+        raise HTTPException(422, "Please choose a country from the list")
+    limit(request, "find", 15)
+    try:
+        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1])
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
 

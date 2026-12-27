@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Config, type Result, type Score } from './api'
 import Answer from './Answer'
+import Find from './Find'
 
 const pct = (a: number, b: number) => `${(100 * a / b).toFixed(1)}%`
 
@@ -53,11 +54,14 @@ export default function App() {
     <div className="page">
       <nav><span className="logo"><mark>Price</mark>Proof</span><a href="https://github.com/MannAICO/price-proof">GitHub</a></nav>
       <header className="hero">
-        <h1>The price you'll <mark>really pay</mark>, with proof</h1>
-        <p>Add screenshots of the same product from two or three shops. See the final price for UPI, each card and cash, and check every number on your own screenshot.</p>
+        <h1>Find the shop where you'll <mark>really pay less</mark></h1>
+        <p>Add one photo or type a name to see which shop is cheapest. Then add screenshots to include UPI and card offers, with proof of every number.</p>
       </header>
       {err && <p className="err" role="alert">{err}</p>}
 
+      {cfg && <Find cfg={cfg} code={code} setCode={setCode} />}
+
+      <h2 className="step">Compare card and UPI offers</h2>
       <div className="start">
         <section>
           <h2>Try an example</h2>

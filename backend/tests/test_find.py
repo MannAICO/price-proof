@@ -1,0 +1,145 @@
+"""Finding the cheapest shop. SerpApi is a pretend one here, with the fields its documentation lists."""
+import io
+import json
+from decimal import Decimal
+
+import httpx
+import pytest
+from PIL import Image
+
+from app import config, find
+
+
+@pytest.mark.parametrize("title,kind,amount", [
+    ("MuscleBlaze Whey 1 kg, 25 g protein per scoop", "kg", "1"), ("Whey 2kg / 4.4 lb", "kg", "2"), ("Whey 500 g Pack of 2", "kg", "1"),
+    ("Biozyme Whey 2 x 500g", "kg", "1"), ("Shampoo 650ml", "litre", "0.65"), ("Fish oil 60 capsules", "piece", "60")])
+def test_pack_sizes(title, kind, amount):
+    got = find.size_of(title)
+    assert got[0] == kind and abs(got[1] - Decimal(amount)) < Decimal("0.001")
+
+
+@pytest.mark.parametrize("title", ["Samsung Galaxy S26 5G 256 GB", "Bosch 7 kg Washing Machine", "Nike shoes size 9", "Dumbbell 10 kg"])
+def test_things_not_sold_by_weight(title):
+    assert find.size_of(title) is None
+
+
+def test_other_products_are_pushed_down():
+    ok = lambda q, t: find.fit(q, t) == ""
+    assert ok("muscleblaze biozyme whey 1kg", "MuscleBlaze Biozyme Performance Whey Protein (1 kg, Chocolate)")
+    assert not ok("muscleblaze biozyme whey 1kg", "MuscleBlaze Biozyme Whey 2 kg")
+    assert not ok("muscleblaze whey gold 1kg", "MuscleBlaze Biozyme Whey 1 kg")
+    assert not ok("iphone 18 pro 256gb", "Apple iPhone 18 Pro Max 256GB")
+    assert not ok("iphone 18 pro", "Spigen Case for iPhone 18 Pro")
+    assert not ok("iphone 18 pro", "Apple iPhone 18 Pro (Refurbished)")
+    assert ok("iphone 18 pro 256 gb black", "Apple iPhone 18 Pro (Black, 256 GB)")
+
+
+def shop(name, price, title="Whey 1 kg", **k):
+    return {"name": name, "title": title, "extracted_price": price, "link": f"https://{name.lower()}.example/p", **k}
+
+
+def run(*s, title="Whey 1 kg"):
+    return find.compare({"product_results": {"title": title, "stores": list(s)}}, title, "INR")
+
+
+def test_delivery_is_part_of_the_price():
+    r = run(shop("A", 2000, shipping_extracted=150), shop("B", 2100, shipping_extracted=0))
+    assert r.stores[r.winner].shop == "B" and r.saving == 50
+
+
+def test_big_pack_wins_on_price_for_one_kg():
+    r = run(shop("A", 2499, shipping_extracted=0), shop("B", 4400, "Whey 2 kg", shipping_extracted=0))
+    assert r.by_unit and r.stores[0].shop == "B" and r.stores[0].unit.price == 2200 and r.saving == 299
+
+
+def test_sold_out_used_and_far_too_cheap_never_win():
+    r = run(shop("Fake", 700, shipping_extracted=0), shop("Out", 1500, details_and_offers=["Out of stock"]), shop("Old", 1400, "Whey 1 kg refurbished"),
+            shop("A", 2000, shipping_extracted=0), shop("B", 2100, shipping_extracted=0), shop("C", 2200, shipping_extracted=0))
+    assert r.stores[r.winner].shop == "A"
+    assert {s.shop for s in r.stores if not s.counts} == {"Fake", "Out", "Old"}
+
+
+def test_unknown_delivery_is_said_and_free_over_an_amount_is_not_free():
+    r = run(shop("A", 2000, details_and_offers=["Free delivery over ₹5,000"]), shop("B", 2100, details_and_offers=["Free delivery"]))
+    assert r.stores[0].delivery is None and "Delivery cost" in r.message and r.stores[1].delivery == 0
+
+
+def test_no_winner_without_a_second_shop_or_when_equal():
+    assert run(shop("A", 2000)).winner is None
+    assert run(shop("A", 2000), shop("B", 2000)).winner is None
+    assert run().winner is None
+
+
+def test_unsafe_links_are_dropped():
+    r = run(shop("A", 2000) | {"link": "javascript:alert(1)"}, shop("B", 2100))
+    assert r.stores[0].link == ""
+
+
+@pytest.fixture
+def serp(monkeypatch):
+    seen = []
+
+    class Reply:
+        status_code, data = 200, {"shopping_results": [
+            {"title": "MuscleBlaze Whey 1 kg", "source": "Amazon.in", "extracted_price": 2500, "immersive_product_page_token": "abc123=="},
+            {"title": "No price", "source": "X"}]}
+
+        def json(self):
+            return self.data
+
+    def get(url, params, timeout):
+        seen.append(params)
+        if isinstance(Reply.data, Exception):
+            raise Reply.data
+        return Reply()
+
+    monkeypatch.setattr(config, "SERPAPI_KEY", "secret-serp-key")
+    monkeypatch.setattr(find.httpx, "get", get)
+    find._cache.clear(); find._used["n"] = 0
+    Reply.seen = seen
+    return Reply
+
+
+def test_typed_name_needs_no_ai_and_same_search_is_free(client, serp):
+    for _ in range(2):
+        r = client.post("/api/find", data={"name": "muscleblaze whey 1kg"})
+        assert r.status_code == 200 and [i["shop"] for i in r.json()["items"]] == ["Amazon.in"]
+    assert len(serp.seen) == 1 and serp.seen[0]["gl"] == "in" and serp.seen[0]["engine"] == "google_shopping"
+
+
+def test_photo_is_read_then_searched(client, serp, ai):
+    ai.replies["Reader"] = {"seen": True, "name": "MuscleBlaze Whey", "size": "1 kg", "variant": "Chocolate"}
+    b = io.BytesIO(); Image.new("RGB", (400, 400), "white").save(b, "PNG")
+    r = client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")})
+    assert r.status_code == 200 and r.json()["from_photo"] and serp.seen[0]["q"] == "MuscleBlaze Whey Chocolate 1 kg"
+    ai.replies["Reader"] = {"seen": False, "name": ""}
+    assert client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")}).status_code == 422
+
+
+def test_key_never_leaks_and_limits_hold(client, serp, monkeypatch, capsys):
+    serp.status_code, serp.data = 401, {"error": "Invalid API key: secret-serp-key"}
+    r = client.post("/api/find", data={"name": "whey one"})
+    assert r.status_code == 502 and "secret" not in r.text + capsys.readouterr().out
+    serp.data = httpx.ConnectError("https://serpapi.com/?api_key=secret-serp-key")
+    r = client.post("/api/find", data={"name": "whey two"})
+    assert r.status_code == 502 and "secret" not in r.text + capsys.readouterr().out
+    monkeypatch.setattr(config, "SEARCH_LIMIT", 2)
+    assert client.post("/api/find", data={"name": "whey three"}).status_code == 429
+
+
+def test_nothing_found_is_not_an_error(client, serp):
+    serp.data = {"error": "Google hasn't returned any results for this query."}
+    r = client.post("/api/find", data={"name": "zzzz"})
+    assert r.status_code == 200 and r.json()["items"] == []
+
+
+def test_code_is_needed_and_example_is_open(client, serp, monkeypatch):
+    monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
+    assert client.post("/api/find", data={"name": "whey"}).status_code == 403
+    assert client.post("/api/find/stores", json={"token": "abc123"}).status_code == 403
+    monkeypatch.setattr(config, "SERPAPI_KEY", "")
+    e = client.get("/api/find/example").json()
+    assert [i["fits"] for i in e["items"]].count(True) == 3
+    s = client.post("/api/find/stores", json={"token": e["items"][0]["token"], "example": True}).json()
+    assert s["stores"][s["winner"]]["shop"] == "ShopNest" and s["by_unit"]
+    assert client.post("/api/find", data={"name": "whey", "code": "open-sesame"}).status_code == 503

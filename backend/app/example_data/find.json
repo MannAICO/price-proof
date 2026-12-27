@@ -1,0 +1,93 @@
+{
+ "query": "PeakForm whey protein chocolate 1 kg",
+ "search": {
+  "shopping_results": [
+   {
+    "title": "PeakForm Whey Protein Chocolate 1 kg",
+    "source": "Kartwise",
+    "price": "₹2,399",
+    "extracted_price": 2399,
+    "multiple_sources": true,
+    "immersive_product_page_token": "example-1"
+   },
+   {
+    "title": "PeakForm Whey Protein Chocolate 2 kg",
+    "source": "ShopNest",
+    "price": "₹4,299",
+    "extracted_price": 4299,
+    "multiple_sources": false,
+    "immersive_product_page_token": ""
+   },
+   {
+    "title": "PeakForm Whey Protein Vanilla 1 kg",
+    "source": "Dealmart",
+    "price": "₹2,349",
+    "extracted_price": 2349,
+    "multiple_sources": false,
+    "immersive_product_page_token": ""
+   },
+   {
+    "title": "PeakForm Shaker Bottle 700 ml",
+    "source": "Kartwise",
+    "price": "₹299",
+    "extracted_price": 299,
+    "multiple_sources": false,
+    "immersive_product_page_token": ""
+   },
+   {
+    "title": "PeakForm Whey Isolate Chocolate 1 kg",
+    "source": "FitBasket",
+    "price": "₹3,499",
+    "extracted_price": 3499,
+    "multiple_sources": false,
+    "immersive_product_page_token": ""
+   }
+  ]
+ },
+ "stores": {
+  "example-1": {
+   "product_results": {
+    "title": "PeakForm Whey Protein Chocolate 1 kg",
+    "stores": [
+     {
+      "name": "Kartwise",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2399,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "ShopNest",
+      "title": "PeakForm Whey Protein Chocolate 2 kg",
+      "extracted_price": 4299,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "FitBasket",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2249,
+      "shipping_extracted": 80,
+      "details_and_offers": []
+     },
+     {
+      "name": "BudgetBay",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 899,
+      "shipping_extracted": 0,
+      "details_and_offers": []
+     },
+     {
+      "name": "Dealmart",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2199,
+      "shipping_extracted": 0,
+      "details_and_offers": [
+       "Out of stock"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

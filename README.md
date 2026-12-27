@@ -1,13 +1,22 @@
 # PriceProof
 
-**The price you'll really pay, with proof.** Add screenshots of the same product from two or three shops. PriceProof
-shows the final price for **every way of paying** (UPI, each bank card, cash), and marks **every number on your own
-screenshot**. When it isn't sure, it says so and doesn't guess.
+**Find the shop where you'll really pay less.**
+
+1. **One photo in, the cheapest shop out.** Add a photo or type a name. PriceProof finds the product and compares the
+   shops that sell it, with delivery and the price for 1 kg when pack sizes differ.
+2. **Then the exact price for how you pay.** Add screenshots of two or three shops to see the final price for UPI, each
+   bank card and cash, with **every number marked on your own screenshot**. When it isn't sure, it says so.
 
 **Live demo:** https://price-proof-0fdi.onrender.com (free plan: the first visit after a quiet spell can take up to a
 minute to wake up). The examples need no sign-in.
 
-![Result](docs/screenshots/result.png)
+| Find the cheapest shop (made-up example) |
+|---|
+| ![Find](docs/screenshots/find.png) |
+
+| Compare every way of paying |
+|---|
+| ![Result](docs/screenshots/result.png) |
 
 ## The problem
 
@@ -17,7 +26,17 @@ UPI, the price was ₹1,65,199.
 
 AI can read such a page, but it can also misread a number, and a wrong price is worse than no price.
 
-## What it does
+## Finding the cheapest shop
+
+- **Gemini reads the photo** (brand, product, size). Typing the name uses no AI at all.
+- **SerpApi searches Google Shopping.** You pick the exact product, and it lists the shops that sell that one.
+- **Plain Python compares them** ([find.py](backend/app/find.py)): it adds delivery, and uses the price for 1 kg when one
+  shop sells 1 kg and another 2 kg.
+- **Some prices can't win:** out of stock, used, or less than half the usual price (it may be fake or a different size).
+- A case, another size, or a Pro Max when you asked for a Pro is kept apart from the matches.
+- The same search within three hours doesn't use the free limit again.
+
+## What it does with screenshots
 
 1. **Reads the screenshots.** Gemini finds the price, delivery, small fees, and each offer with its conditions.
 2. **Proves every number.** A second reader (Tesseract OCR) must find the same number on the picture. If both agree, it
@@ -54,6 +73,7 @@ flowchart LR
 | Part | Tools |
 |---|---|
 | Reading | Gemini API (images in, checked JSON out), Tesseract OCR, OpenCV |
+| Shop search | SerpApi (Google Shopping) |
 | Agents | CrewAI: three agents, optional |
 | Memory (RAG) | PostgreSQL + pgvector, Gemini embeddings |
 | Backend | Python, FastAPI, Pydantic |
@@ -88,7 +108,8 @@ invented shops, five fonts and four currencies, so they're cleaner than some rea
 right product details.
 
 **How well Gemini reads, and whether the CrewAI team is better than one call, is not measured yet.** The test for it is
-ready: `eval/score_reader.py`. The automated tests use a pretend Gemini server, so they prove the code, not the model.
+ready: `eval/score_reader.py`. The automated tests use a pretend Gemini and a
+pretend SerpApi, so they prove the code, not the model or the real search results.
 
 ## Privacy
 
@@ -97,6 +118,7 @@ ready: `eval/score_reader.py`. The automated tests use a pretend Gemini server, 
   them, so the app asks you to hide personal details first.
 - Google's terms don't allow the free plan for apps offered to users in the EEA, Switzerland or the UK. So on a public
   site, uploads need an access code, and the examples never call Gemini.
+- A photo goes to Gemini too. Only the product name goes to SerpApi.
 - Only the words of a corrected offer are saved. Text with phone numbers, emails or long numbers is refused.
 
 ## Run it
@@ -106,10 +128,10 @@ docker compose up --build        # then open http://localhost:8000 (the examples
 ```
 
 To read your own screenshots, get a key from [Google AI Studio](https://aistudio.google.com/) and put it in `.env`
-(see [.env.example](.env.example)).
+(see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 31 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 53 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```
@@ -119,11 +141,13 @@ GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 - It knows only what is on the screenshot. Bank offers can have hidden rules, such as one use for each card.
 - Long product pages may need the price and the offers in one screenshot.
 - OCR is set up for English pages. Other languages need another Tesseract language pack.
-- It compares shops you choose. It doesn't search the web for prices, and it never copies pages from shops by itself.
+- The shop search shows what Google Shopping lists, not every shop, and those prices can be a little old. It doesn't know
+  card offers: that's what the screenshots are for.
+- SerpApi's free plan has 250 searches a month. One comparison uses two.
 
 ## Similar projects
 
-Finding the best price for your card isn't a new idea. [Hidden Best Price](https://github.com/akshaygoel7/hidden-best-price)
+Searching shops for the lowest price is common. Finding the best price for your card isn't a new idea. [Hidden Best Price](https://github.com/akshaygoel7/hidden-best-price)
 works it out from typed offer text, and [YaarCard](https://yaarcard.com) picks your best card on Amazon and Flipkart.
 PriceProof adds screenshots as input, all ways of paying in one table, and proof for each number.
 

@@ -15,8 +15,15 @@ export interface Result { shots: Shot[]; match: { verdict: string; reasons: stri
 export interface Config {
   uploads: boolean; needs_code: boolean; memory: boolean; model: string | null; left: number; max_files: number
   examples: { name: string; title: string; images: string[] }[]
+  search: boolean; searches_left: number; countries: { code: string; name: string }[]
 }
 export interface Score { proof?: { screenshots: number; numbers: number; right_place: number; wrong_numbers: number; wrong_caught: number } }
+
+export interface Unit { price: string; per: string }
+export interface Item { title: string; shop: string; price: string; more: boolean; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
+export interface Found { query: string; country: string; currency: string; items: Item[]; from_photo: boolean; example: boolean }
+export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; unit: Unit | null; link: string; warnings: string[]; counts: boolean }
+export interface Stores { title: string; currency: string; stores: Store[]; winner: number | null; by_unit: boolean; saving: string | null; message: string }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let r: Response
