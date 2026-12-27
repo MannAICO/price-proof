@@ -155,4 +155,4 @@ PriceProof adds screenshots as input, all ways of paying in one table, and proof
 
 ## Author
 
-Mann Makwana. Portfolio project, built with the help of an AI coding assistant. Not connected to any shop or bank.
+Mann Makwana. Portfolio project. Not connected to any shop or bank.
