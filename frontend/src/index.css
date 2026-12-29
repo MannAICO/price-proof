@@ -48,3 +48,4 @@ details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 10px
 .sizes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px } .sizes button, .sizes select { border: 1px solid #9aa8a0; background: #fff; border-radius: 99px; padding: 8px 16px; font-weight: 600 } .sizes button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff }
 .tag { display: inline-block; font-style: normal; font-size: 13px; line-height: 1.35; margin-top: 5px; padding: 2px 9px; border-radius: 12px; background: #eef1ef; color: var(--soft) } .tag.big { background: #dff3e4; color: #14532d } .tag.look { background: #fdeee0; color: #8a3a00 }
 .answer .look { background: #fff; border-radius: 8px; padding: 8px 12px; margin-top: 10px } .how { margin-top: 6px; font-size: 14px } .how summary { cursor: pointer; text-decoration: underline }
+footer a { color: inherit }

@@ -99,6 +99,6 @@ export default function App() {
         <div><strong>{pct(p.wrong_caught, p.wrong_numbers)}</strong><span>of {p.wrong_numbers} wrong numbers were caught and not confirmed</span></div>
         <p className="soft">Tested on {p.screenshots} made-up screenshots that weren't used while building it. This tests the proof check, not how well the AI model reads.</p>
       </section></details>}
-      <footer>Portfolio project by Mann Makwana. Not connected to any shop or bank. Offers change often, so check the final price before you pay.</footer>
+      <footer>Portfolio project by Mann Makwana. Not connected to any shop or bank. Offers change often, so check the final price before you pay. <a href="/review">Owner page</a></footer>
     </div>)
 }
