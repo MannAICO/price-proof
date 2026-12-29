@@ -3,6 +3,13 @@ import { api, keepCode, money, send, type Config, type Found, type Item, type Op
 
 const amount = (size: string) => parseFloat(size) * (/ (g|ml)$/.test(size) ? .001 : 1)
 
+/** "2 months ago" for a new web address, "in 2017" for an old one. */
+const days = (d: string) => (Date.now() - Date.parse(d)) / 864e5
+const ago = (d: string) => {
+  const n = days(d), m = Math.floor(n / 30.4)
+  return n < 60 ? `${Math.max(1, Math.round(n))} days ago` : n < 365 ? `${m} months ago` : `in ${d.slice(0, 4)}`
+}
+
 /** A photo or a name in, the cheapest shops out. */
 export default function Find({ cfg, code, setCode }: { cfg: Config; code: string; setCode: (v: string) => void }) {
   const [name, setName] = useState('')
@@ -15,6 +22,7 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
   const [stores, setStores] = useState<Stores | null>(null)
   const [others, setOthers] = useState(false)
   const [left, setLeft] = useState(false)
+  const [since, setSince] = useState<Record<string, string | null>>({})          // when each shop's web address was registered
   const [size, setSize] = useState<number | null>(null)          // null: all sizes
   const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
 
@@ -24,6 +32,13 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     return () => URL.revokeObjectURL(u)
   }, [photo])
   useEffect(() => { if (found || stores) list.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [found, stores?.title])
+
+  useEffect(() => {                                                       // the prices show first, the facts about the shops follow
+    const all = [...(stores?.stores ?? []), ...(stores?.options.flatMap(o => o.stores) ?? [])]
+    const sites = [...new Set(all.filter(s => s.site && !s.big).map(s => s.site))].filter(x => !(x in since))
+    for (let i = 0; i < sites.length; i += 15) send<Record<string, string | null>>('/api/find/trust', { sites: sites.slice(i, i + 15) })
+      .then(r => setSince(old => ({ ...old, ...r }))).catch(() => { /* the list works without it */ })
+  }, [stores])
 
   async function run(what: string, job: () => Promise<void>) {
     setBusy(what); setErr('')
@@ -74,9 +89,20 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     if (tab) tab.location.replace(link); else location.assign(link)
   }
   const delivery = (s: Store) => s.delivery === null ? 'Delivery cost not shown' : Number(s.delivery) ? `Includes ${money(s.delivery, cur)} delivery` : 'Free delivery'
+  /** Reasons to look twice. Facts only: the app can't know if a shop is safe or fake. */
+  const doubts = (s: Store) => s.big ? [] : [
+    ...(since[s.site] && days(since[s.site]!) < 365 ? [`web address registered only ${ago(since[s.site]!)}`] : []), ...(s.low ? ['price far below the other shops'] : [])]
+  const badge = (s: Store) => {
+    if (s.big) return <em className="tag big">Well-known shop</em>
+    const d = doubts(s)
+    if (d.length) return <em className="tag look">Check first: {d.join(', ')}</em>
+    return since[s.site] ? <em className="tag">Web address registered {ago(since[s.site]!)}</em> : null
+  }
+  const known = win && !win.big && !perUnit ? good.find(s => s.big) : null
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
       <div><b>{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
+        {badge(s)}
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
       <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
       {found!.example ? <i /> : s.token ? <button className="btn" onClick={() => go(s)}>Open shop</button>
@@ -111,12 +137,15 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
           </div>}
           {win && <div className="answer"><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong>
             <p>{perUnit && win.unit ? <>{money(win.total, cur)} for the {win.size} pack. That is {money(win.unit.price, cur)} for {win.unit.per}.</> : <>You pay {money(win.total, cur)}.</>}</p>
-            {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}
+            {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}
+            {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
+            {known && <p>Cheapest well-known shop: <b>{known.shop}</b>, {money(known.total, cur)}. That is {money(Number(known.total) - Number(win.total), cur)} more.</p>}</div>}
           {view!.message && <p className="note">{view!.message}</p>}
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}
           <p className="soft">Prices come from Google Shopping and can be a little old. Check the shop's page before you pay.</p>
+          <details className="how"><summary>How are shops checked?</summary><p className="soft">“Well-known” means the shop is on this app's own list of big shops. On those sites, check the seller's name too. The age is when the web address was registered, from the public register. An old address doesn't prove a shop is good, and a new one doesn't prove it is bad. This app can't tell you if a shop is safe.</p></details>
         </div> : found && <>
           <h3>{found.items.length ? 'Choose your product' : 'Nothing found. Try a shorter name.'}</h3>
           {found.from_photo && <p className="soft">Your photo was read as “{found.query}”. If that's wrong, change the name above and search again.</p>}

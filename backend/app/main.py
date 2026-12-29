@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, examples, find, gemini, memory, pipeline
+from . import config, examples, find, gemini, memory, pipeline, trust
 from .models import Pay, Result, Shot, Timing
 
 app = FastAPI(title="PriceProof", version="1.0.0")
@@ -187,6 +187,17 @@ class LinkIn(BaseModel):
 def find_link(request: Request, body: LinkIn) -> dict:
     limit(request, "link", 30)
     return {"link": find.shop_link(body.token, body.shop, body.title, has_code(body.code))}
+
+
+class TrustIn(BaseModel):
+    sites: list[Annotated[str, Field(max_length=100, pattern=trust.SITE.pattern)]] = Field(max_length=15)
+
+
+@app.post("/api/find/trust")
+def find_trust(request: Request, body: TrustIn) -> dict[str, Optional[str]]:
+    """When each shop's web address was registered, from the public register. Costs no search."""
+    limit(request, "trust", 40)
+    return {k: v.isoformat() if v else None for k, v in trust.ages(body.sites).items()}
 
 
 class PriceIn(BaseModel):

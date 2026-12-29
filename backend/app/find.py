@@ -21,7 +21,7 @@ from urllib.parse import quote, quote_plus
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
-from . import config, gemini
+from . import config, gemini, trust
 from .gemini import ReaderError
 from .models import Raw
 
@@ -80,6 +80,9 @@ class Store(BaseModel):
     token: str = ""                     # no direct link yet: this gets it when someone clicks
     warnings: list[str] = []
     counts: bool = True                 # can it be the cheapest?
+    site: str = ""                      # the shop's web address, when we have it
+    big: bool = False                   # on our own list of big shops
+    low: bool = False                   # far below what the other shops ask
 
 
 class Option(BaseModel):
@@ -346,6 +349,8 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
                    size=_show(size), known=bool(own), unit=_unit(total, size), link=safe)
+        st.site = trust.site_of(link)
+        st.big = trust.big(st.shop, st.site)
         if re.search(r"out of stock|sold out|unavailable", notes, re.I):
             st.warnings.append("Out of stock"); st.counts = False
         if m := _USED.search(f"{name} {notes}"):
@@ -381,6 +386,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
                 s.warnings.append("Far cheaper than the others. It may be fake or a different size"); s.counts = False
             elif by_unit and s.counts and worth(s) > median(good) * 3:      # the pack size was probably misread
                 s.warnings.append("The pack size looks wrong"); s.counts = False
+    mark_low([s for s in out if s.counts], worth)
     out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s)))
     ok = [s for s in out if s.counts]
     res = Stores(title=title, currency=currency, stores=out, by_unit=by_unit)
@@ -408,6 +414,16 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     return res
 
 
+def mark_low(ok: list[Store], worth) -> None:
+    """Far below the others: a quarter less than the middle price, or the lowest one is 15% less than the next (with four or more shops)."""
+    mid = median(map(worth, ok)) if len(ok) >= 3 else None
+    for s in ok:
+        s.low = bool(mid and worth(s) < mid * Decimal("0.75"))
+    if len(ok) >= 4:
+        first, second = sorted(ok, key=worth)[:2]
+        first.low = first.low or worth(first) < worth(second) * Decimal("0.85")
+
+
 def by_size(out: list[Store]) -> list[Option]:
     """The same shops, one group for each pack size. Inside a group, what you pay decides."""
     groups: list[tuple[tuple, list[Store]]] = []
@@ -425,6 +441,7 @@ def by_size(out: list[Store]) -> list[Option]:
 
 
 def option(size: str, g: list[Store]) -> Option:
+    mark_low([s for s in g if s.counts], lambda s: s.total)
     g.sort(key=lambda s: (not s.counts, s.total))
     ok = [s for s in g if s.counts]
     o = Option(size=size, stores=g)
@@ -463,6 +480,7 @@ def other_size(title: str, size: str, country: str, owner: bool = True) -> Optio
         free = re.search(r"\bfree\b", str(r.get("delivery") or ""), re.I) and not re.search(r"\b(over|above|orders? of)\b", str(r.get("delivery")), re.I)
         s = Store(shop=str(r.get("source") or "Unknown shop")[:60], title=t, price=price, delivery=Decimal(0) if free else None, total=price,
                   size=_show(want), known=True, link=on_google(str(r.get("source") or ""), t), token=str(r.get("immersive_product_page_token") or ""))
+        s.big = trust.big(s.shop, "")
         if s.shop not in best or s.total < best[s.shop].total:
             best[s.shop] = s
     found = list(best.values())
