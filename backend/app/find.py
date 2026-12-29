@@ -357,7 +357,8 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             st.warnings.append(f"Not new: {m[0].lower()}"); st.counts = False
         if ship is None:
             st.warnings.append("Delivery cost not shown")
-        out.append(st)
+        if not any((o.shop, o.total, o.size, o.delivery, o.warnings) == (st.shop, st.total, st.size, st.delivery, st.warnings) for o in out):
+            out.append(st)                                                  # the same shop at the same price twice helps nobody
 
     if any(s.known for s in out):                                           # one entry can mix sizes, so don't assume the missing ones
         for s in out:

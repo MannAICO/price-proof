@@ -87,3 +87,10 @@ def test_example_shows_a_new_shop_and_a_known_one(client):
     assert [(x["shop"], x["big"]) for x in o[:2]] == [("FitBasket", False), ("Kartwise", True)]
     age = client.post("/api/find/trust", json={"sites": ["fitbasket.example"]}).json()["fitbasket.example"]
     assert (date.today() - date.fromisoformat(age)).days == 70
+
+
+def test_the_same_offer_is_listed_once():
+    """From a real search: Nykaa Man was listed twice at the same price."""
+    s = lambda n, p: {"name": n, "title": "Whey 1 kg", "extracted_price": p, "link": "https://www.nykaaman.com/x"}
+    r = find.compare({"product_results": {"title": "Whey 1 kg", "stores": [s("Nykaa Man", 3799), s("Nykaa Man", 3799), s("Nykaa Man", 3899), s("Truemeds", 3599)]}}, "", "INR")
+    assert [(x.shop, int(x.price)) for x in r.stores] == [("Truemeds", 3599), ("Nykaa Man", 3799), ("Nykaa Man", 3899)] and r.stores[1].big

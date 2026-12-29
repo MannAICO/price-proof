@@ -15,7 +15,7 @@ from typing import Optional
 import httpx
 
 BIG = set("""amazon.in amazon.com amazon.co.uk amazon.ca amazon.com.au amazon.ae flipkart.com croma.com reliancedigital.in jiomart.com tatacliq.com
-myntra.com ajio.com nykaa.com meesho.com snapdeal.com healthkart.com muscleblaze.com apollopharmacy.in apollo247.com 1mg.com netmeds.com bigbasket.com
+myntra.com ajio.com nykaa.com nykaaman.com nykaafashion.com meesho.com snapdeal.com healthkart.com muscleblaze.com apollopharmacy.in apollo247.com 1mg.com netmeds.com bigbasket.com
 blinkit.com vijaysales.com decathlon.in decathlon.com firstcry.com pepperfry.com apple.com samsung.com mi.com walmart.com walmart.ca target.com bestbuy.com
 bestbuy.ca costco.com ebay.com ebay.co.uk ebay.com.au newegg.com argos.co.uk currys.co.uk johnlewis.com boots.com tesco.com jbhifi.com.au kmart.com.au
 woolworths.com.au noon.com carrefouruae.com sharafdg.com kartwise.example""".split())
