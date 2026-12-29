@@ -30,6 +30,10 @@ export interface Stores { title: string; currency: string; stores: Store[]; winn
 export const oldCode = () => { try { return localStorage.getItem('code') ?? '' } catch { return '' } }
 export const keepCode = (v: string) => { try { if (v) localStorage.setItem('code', v) } catch { /* private window */ } }
 
+/** The owner's link shows only in a browser where the owner has signed in once. */
+export const isOwner = () => { try { return localStorage.getItem('owner') === '1' } catch { return false } }
+export const markOwner = () => { try { localStorage.setItem('owner', '1') } catch { /* private window */ } }
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let r: Response
   try { r = await fetch(path, init) } catch { throw new Error("The app can't be reached. Check your connection and try again.") }

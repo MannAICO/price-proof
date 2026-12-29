@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { api, send } from './api'
+import { api, markOwner, send } from './api'
 
 interface Item { id: number; text: string; answer: Record<string, string>; approved: boolean }
 
 // For the owner: decide which corrections the app may learn from.
 export default function Review() {
   const [token, setToken] = useState(''), [rows, setRows] = useState<Item[] | null>(null), [err, setErr] = useState('')
-  const load = () => api<Item[]>('/api/review', { headers: { 'x-token': token } }).then(x => { setRows(x); setErr('') }).catch(e => setErr(e.message))
+  const load = () => api<Item[]>('/api/review', { headers: { 'x-token': token } }).then(x => { setRows(x); setErr(''); markOwner() }).catch(e => setErr(e.message))
   const act = (id: number, approve: boolean) => send(`/api/review/${id}`, { approve }, { 'x-token': token }).then(load).catch(e => setErr(e.message))
   return (
     <div className="page"><nav><a className="logo" href="/"><mark>Price</mark>Proof</a></nav>

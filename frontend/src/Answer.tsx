@@ -57,7 +57,7 @@ export default function Answer({ first, images, memory }: { first: Result; image
           {total.later.length > 0 && <><h3>Comes back later</h3><ul>{total.later.map(l => <Item key={l.ref} l={l} a={at(r, l.ref)} cur={cur} on={ref === l.ref} show={() => setRef(l.ref)} save={v => change(l.ref, v)} />)}</ul>
             <p className="soft">Cashback isn't taken off today's price, because you pay first.</p></>}
           {total.skipped.length > 0 && <details open><summary>Offers not used, and why</summary><ul className="why">{total.skipped.map(s => { const [a, ...b] = s.split(': '); return <li key={s}><b>{a}</b>: {b.join(': ')}</li> })}</ul></details>}
-          {r.shots[shop].offers.length > 0 && <details><summary>Did the app misunderstand an offer?</summary>
+          {r.shots[shop].offers.length > 0 && <details><summary>Is an offer wrong? Fix it here</summary>
             <ul className="fix">{r.shots[shop].offers.map((o, i) => <Fix key={`${shop}-${i}`} o={o} memory={memory} set={t => timing(i, t)} />)}</ul></details>}
         </section>
         <Picture src={images[shop]} r={r} shop={shop} refs={[...total.lines, ...total.later].map(l => l.ref)} on={ref} pick={setRef} />
@@ -95,11 +95,11 @@ function Item({ l, a, cur, on, show, save }: { l: Line; a: Amount | null; cur: s
 function Fix({ o, memory, set }: { o: Offer; memory: boolean; set: (t: Offer['timing']) => void }) {
   const [was] = useState(o.timing)
   const [msg, setMsg] = useState('')
-  const teach = async () => { try { await send('/api/corrections', { text: o.text || o.label, timing: o.timing }); setMsg('Thank you. It will be used after the owner checks it.') } catch (e: any) { setMsg(e.message) } }
+  const teach = async () => { try { await send('/api/corrections', { text: o.text || o.label, timing: o.timing }); setMsg('Thank you! We will check it. Only the words of the offer were sent.') } catch (e: any) { setMsg(e.message) } }
   return (
     <li><span>{o.label}{o.text && o.text !== o.label ? <small>“{o.text}”</small> : null}</span>
       <select aria-label={`When does ${o.label} apply?`} value={o.timing} onChange={e => set(e.target.value as Offer['timing'])}>{Object.entries(TIMING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      {memory && o.timing !== was && !msg && <button className="link" onClick={teach}>Teach the app. Only the words of the offer are saved</button>}
+      {memory && o.timing !== was && !msg && <button className="link" onClick={teach}>Send this fix</button>}
       {msg && <small>{msg}</small>}
     </li>)
 }
