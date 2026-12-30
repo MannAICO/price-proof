@@ -57,3 +57,19 @@
   .hit, .shop { flex-wrap: wrap; gap: 10px 14px } .hit > div { flex-basis: 55% } .hit .b, .shop > .b { width: 100% } .cost { min-width: 0 } .shop > div { flex-basis: 55% } .sizes { gap: 7px } .sizes button, .sizes select { margin: 0; border-radius: 7px !important; padding: 8px 13px }
 }
 @media (prefers-reduced-motion: reduce) { .wait i { animation: none } }
+
+/* the shopping helper */
+.chat-open { position: fixed; right: 24px; bottom: 24px; z-index: 8; border: 0; border-radius: 10px; background: var(--mark); color: var(--ink); font-size: 17px; font-weight: 750; padding: 15px 22px; box-shadow: 0 6px 22px rgb(8 54 43 / .32) } .chat-open:hover { background: #ffd91f }
+.chat { position: fixed; right: 0; top: 0; bottom: 0; width: 410px; max-width: 100vw; z-index: 9; background: #fff; display: flex; flex-direction: column; box-shadow: -10px 0 36px rgb(8 54 43 / .24) }
+.chat > header { display: flex; justify-content: space-between; align-items: center; background: var(--green); color: #fff; padding: 14px 18px } .chat > header h2 { font-size: 20px; margin: 0 } .chat > header button { border: 1px solid #4b7e6f; border-radius: 6px; background: none; color: #fff; padding: 6px 12px; font-size: 15px } .chat > header button:focus-visible { outline-color: var(--mark) }
+.chat-lines { list-style: none; margin: 0; padding: 18px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px } .chat-lines > li { max-width: 92% } .chat-lines > li > p { margin: 0; padding: 10px 14px; border-radius: 10px; overflow-wrap: anywhere }
+.chat .you { align-self: flex-end } .chat .you > p { background: var(--green); color: #fff } .chat .helper > p { background: #eef3f0 } .chat .note-line { max-width: none; background: #fff6cf; border-radius: 8px; padding: 10px 14px; font-size: 15px }
+.chat-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px } .chat-chips button { border: 1.5px solid var(--green); color: var(--green); background: #fff; border-radius: 7px; padding: 6px 12px; font-size: 15px; font-weight: 600 } .chat-chips button:hover { background: var(--leaf) }
+.chat-card { margin-top: 9px; border: 1.5px solid var(--rule); border-radius: 8px; overflow: hidden } .chat-price { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--mark); padding: 11px 14px } .chat-price span { font-weight: 650; overflow-wrap: anywhere } .chat-price b { font-size: 31px; line-height: 1; font-weight: 850; font-stretch: var(--price); font-variant-numeric: tabular-nums }
+.chat-card p { margin: 10px 14px 0; font-size: 15px } .chat-go { display: flex; flex-wrap: wrap; gap: 8px; padding: 13px 14px } .chat-go .b { font-size: 15px; padding: 9px 13px; flex: 1 1 auto }
+.chat-names { margin: 8px 0 0; padding-left: 22px } .chat details { border: 0; margin: 8px 0 0; padding: 0; font-size: 14px } .chat details ol { margin: 6px 0 0; padding-left: 20px; color: #3e4b45 } .chat details ol li { margin-bottom: 4px }
+.chat-busy { animation: breathe 1.5s ease-in-out infinite alternate } @keyframes breathe { from { opacity: .55 } to { opacity: 1 } }
+.chat form { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--rule); padding: 13px 18px 12px } .chat form input { flex: 1; min-width: 0; font-size: 16px; padding: 10px 12px } .chat form .b { font-size: 16px; padding: 10px 17px } .chat form p { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.4; color: var(--soft) }
+@media (min-width: 1100px) { .with-chat .site { margin-right: 410px } .with-chat .show, .with-chat .checks dl { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 600px) { .chat { width: 100vw } .chat .b.go { flex: 0 1 auto } .chat .chat-go .b { flex: 1 1 auto } .chat-open { right: 16px; bottom: 16px } .site { padding-bottom: 0 } .foot { padding-bottom: 92px } }
+@media (prefers-reduced-motion: reduce) { .chat-busy { animation: none } }

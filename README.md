@@ -53,6 +53,26 @@ Measured on the live site on 30 December 2026. The other three got no suggestion
 common names failed at first and the word search was fixed for them, so that 25 is not an independent score. The searches
 are in [eval/searches.json](eval/searches.json).
 
+## The shopping helper (chat)
+
+"I want a protein powder under ₹3,000, I'm a beginner." The helper asks at most one question, looks in real shops and
+suggests one product ([chat.py](backend/app/chat.py)).
+
+![The helper next to the results, with made-up shop data](docs/screenshots/chat.png)
+
+| Agent (CrewAI) | Job |
+|---|---|
+| **Listener** | Understands the wish. Products from our own list are given to it as context (RAG). |
+| **Adviser** | Chooses one product, only from what the shops sell today. |
+| **Judge** | Checks the choice and can change it. |
+
+- **The AI never writes a price.** Prices, shops and discounts are added by plain Python from the shop data. If the AI's
+  reason has a number that isn't in the data, or a promise like "definitely", the reason is thrown away.
+- **It suggests, it doesn't sell.** People buy on the shop's own site. It says when a shop isn't well known.
+- **It only talks about shopping.** Medicines, weapons and similar things get a fixed answer.
+- "How the AI team chose" shows what each agent did. Nothing from the chat is saved by this app.
+- In the EEA, Switzerland and the UK, visitors see an example chat, because the free AI plan isn't allowed there.
+
 ## Finding the cheapest shop
 
 - **Gemini reads the photo** (brand, product, size). Typing the name uses no AI at all.
@@ -166,7 +186,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 128 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 147 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

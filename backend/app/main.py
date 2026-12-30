@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import catalog, config, examples, find, gemini, memory, pipeline, trust
+from . import catalog, chat, config, examples, find, gemini, memory, pipeline, trust
 from .models import Pay, Result, Shot, Timing
 
 
@@ -70,7 +70,8 @@ def ai_here(request: Request) -> bool:
 
 @app.get("/api/config")
 def get_config(request: Request) -> dict:
-    return {"ai": ai_here(request) and memory.on(), "uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "memory": memory.on(),
+    ai = ai_here(request) and memory.on()
+    return {"ai": ai, "chat": ai and bool(config.SERPAPI_KEY), "uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "memory": memory.on(),
             "model": config.GEMINI_MODEL if config.GEMINI_API_KEY else None, "left": gemini.left(), "max_files": config.MAX_FILES,
             "examples": examples.names(), "search": bool(config.SERPAPI_KEY), "searches_left": find.left(),
             "countries": [{"code": k, "name": v[0]} for k, v in find.COUNTRIES.items()]}
@@ -218,6 +219,58 @@ def find_trust(request: Request, body: TrustIn) -> dict[str, Optional[str]]:
     """When each shop's web address was registered, from the public register. Costs no search."""
     limit(request, "trust", 40)
     return {k: v.isoformat() if v else None for k, v in trust.ages(body.sites).items()}
+
+
+def can_chat(request: Request, country: str) -> None:
+    if country not in find.COUNTRIES:
+        raise HTTPException(422, "Please choose a country from the list")
+    if not ai_here(request) or not config.SERPAPI_KEY:
+        raise HTTPException(403, "The live chat isn't available where you are. The search box still works.")
+
+
+class ChatIn(BaseModel):
+    said: list[chat.Said] = Field(min_length=1, max_length=12)
+    country: str = "in"
+
+
+@app.post("/api/chat/open")
+def chat_open(request: Request) -> dict:
+    limit(request, "open", 20)
+    if ai_here(request):
+        chat.warm()
+    return {"ok": True}
+
+
+@app.post("/api/chat", response_model=chat.Heard)
+def chat_listen(request: Request, body: ChatIn) -> chat.Heard:
+    """Understand the message. The answer is a question, or what to look for in the shops."""
+    can_chat(request, body.country)
+    if body.said[-1].who != "you":
+        raise HTTPException(422, "Write a message first")
+    limit(request, "chat", 15)
+    limit(request, "chat today", 40, 86400)
+    try:
+        return chat.listen(body.said, body.country)
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
+
+
+class AdviceIn(BaseModel):
+    need: chat.Need
+    country: str = "in"
+    code: str = Field("", max_length=100)
+
+
+@app.post("/api/chat/advice", response_model=chat.Advice)
+def chat_advice(request: Request, body: AdviceIn) -> chat.Advice:
+    """Ask the shops, then let the team choose one real product."""
+    can_chat(request, body.country)
+    limit(request, "advice", 8)
+    limit(request, "advice today", 15, 86400)
+    try:
+        return chat.advise(body.need, body.country, has_code(body.code))
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
 
 
 class PriceIn(BaseModel):

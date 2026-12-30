@@ -13,7 +13,7 @@ export interface Total { shot: number; total: string | null; lines: Line[]; late
 export interface Row { key: string; label: string; totals: Total[]; winner: number | null; saving: string | null; message: string }
 export interface Result { shots: Shot[]; match: { verdict: string; reasons: string[] }; rows: Row[]; reader: string; learned: number }
 export interface Config {
-  ai: boolean
+  ai: boolean; chat: boolean
   uploads: boolean; needs_code: boolean; memory: boolean; model: string | null; left: number; max_files: number
   examples: { name: string; title: string; images: string[] }[]
   search: boolean; searches_left: number; countries: { code: string; name: string }[]

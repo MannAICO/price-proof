@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api, keepCode, money, send, type Config, type Found, type Hit, type Hits, type Item, type Option, type Store, type Stores } from './api'
+import Chat from './Chat'
 import Intro from './Intro'
 import PriceLine from './PriceLine'
 
@@ -233,5 +234,6 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           <p className="other">Not here? <button className="b" disabled={!!busy} onClick={() => look()}>Search all shops for “{own.query}”</button></p>
         </div> : <Intro open={demo} busy={!!busy} />}
       </main>
+      {cfg?.search && <Chat cfg={cfg} country={country} code={code} show={(f, r) => { show(f); setErr(''); setLeft(false); setSize(r.chosen); setStores(r) }} />}
     </>)
 }

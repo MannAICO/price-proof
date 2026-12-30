@@ -27,11 +27,11 @@ class Products(BaseModel):
     products: list[RawProduct]
 
 
-def run(images: list[bytes], examples: list[dict], unconfirmed: Callable[[RawReading], list[str]]) -> RawReading:
-    from crewai import Agent, BaseLLM, Crew, Process, Task      # heavy, so only loaded when a team is asked for
+def brain(answers: Any, images: list[bytes] = ()) -> Any:
+    """Lets CrewAI use the same Gemini client, with the screenshots attached and the daily limit counted."""
+    from crewai import BaseLLM
 
     class Gemini(BaseLLM):
-        """Lets CrewAI use the same Gemini client, with the screenshots attached and the daily limit counted."""
         answers: Any = None
 
         def call(self, messages, tools=None, callbacks=None, available_functions=None, from_task=None, from_agent=None,
@@ -47,7 +47,13 @@ def run(images: list[bytes], examples: list[dict], unconfirmed: Callable[[RawRea
         def supports_stop_words(self) -> bool:
             return False
 
-    llm = lambda answers: Gemini(model=config.GEMINI_MODEL, answers=answers)
+    return Gemini(model=config.GEMINI_MODEL, answers=answers)
+
+
+def run(images: list[bytes], examples: list[dict], unconfirmed: Callable[[RawReading], list[str]]) -> RawReading:
+    from crewai import Agent, Crew, Process, Task               # heavy, so only loaded when a team is asked for
+
+    llm = lambda answers: brain(answers, images)
     base = dict(verbose=False, allow_delegation=False, max_iter=2, max_retry_limit=0)
     reader = Agent(role="Reader", goal="Read every price, fee and offer exactly as written", backstory=gemini.RULES, llm=llm(RawReading), **base)
     matcher = Agent(role="Matcher", goal="Name the exact product in each screenshot",

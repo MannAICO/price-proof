@@ -1,0 +1,147 @@
+"""The shopping helper. Gemini and SerpApi are pretend ones: this tests our rules, not how well the model talks."""
+import json
+from decimal import Decimal
+
+import httpx
+import pytest
+
+from app import catalog, chat, config, find
+
+IN = {"cf-ipcountry": "IN"}
+UND = {"topic": "shopping", "question": None, "options": [], "search": "whey protein powder", "size": "1 kg", "budget": 3000, "wish": "for a beginner"}
+
+
+@pytest.fixture
+def world(ai, db, client, monkeypatch):
+    """Answers for each agent, and a shop search with three products."""
+    say = {"Listener": dict(UND), "Adviser": {"number": 1, "reason": "It is rated 4.4 from 1200 reviews and suits beginners"}, "Judge": {"ok": True, "instead": None, "why": ""}}
+    seen = []
+
+    def answer(path, body):
+        if path.endswith(":batchEmbedContents"):
+            return 200, {"embeddings": [{"values": [1.0] * 768} for _ in body["requests"]]}
+        text = json.dumps(body)
+        who = next(w for w in ("Judge", "Adviser", "Listener") if f"You are {w}" in text)
+        seen.append((who, text))
+        return 200, {"candidates": [{"content": {"parts": [{"text": json.dumps(say[who])}]}}]}
+    ai.answer = answer
+
+    calls = []
+
+    def get(url, params, timeout):
+        calls.append(params)
+        if params["engine"] == "google_shopping":
+            d = {"shopping_results": [
+                {"title": "Acme Whey Protein Powder 1 kg", "source": "ShopA", "extracted_price": 2500, "immersive_product_page_token": "tokA", "rating": 4.4, "reviews": 1200},
+                {"title": "Zed Whey Protein Powder 1 kg", "source": "ShopB", "extracted_price": 2100, "immersive_product_page_token": "tokB"},
+                {"title": "Acme Whey Protein Powder 2 kg", "source": "ShopA", "extracted_price": 2900, "immersive_product_page_token": "tokC"},
+                {"title": "Lux Whey Protein Powder 1 kg", "source": "ShopC", "extracted_price": 5200, "immersive_product_page_token": "tokD"},
+                {"title": "Whey Protein Powder Shaker", "source": "ShopC", "extracted_price": 200, "immersive_product_page_token": "tokE"}]}
+        else:
+            t = {"tokA": "Acme", "tokB": "Zed", "tokD": "Lux"}[params["page_token"]] + " Whey Protein Powder 1 kg"
+            d = {"product_results": {"title": t, "stores": [{"name": n, "title": t, "extracted_price": p, "shipping_extracted": 0, "link": f"https://{n.lower()}.example/p"}
+                                                             for n, p in (("ShopA", 2500), ("Amazon.in", 2399), ("ShopC", 2600))]}}
+        return httpx.Response(200, json=d, request=httpx.Request("GET", url))
+    monkeypatch.setattr(config, "SERPAPI_KEY", "k")
+    monkeypatch.setattr(find.httpx, "get", get)
+    find._cache.clear()
+    find._used.update(n=0, public=0)
+    catalog._cache.clear()
+    client.say, client.seen, client.calls = say, seen, calls
+    return client
+
+
+def talk(c, *texts, headers=IN):
+    said = [{"who": "you" if k % 2 == 0 else "helper", "text": t} for k, t in enumerate(texts)]
+    return c.post("/api/chat", json={"said": said}, headers=headers)
+
+
+def advice(c, **k):
+    return c.post("/api/chat/advice", json={"need": {"search": "whey protein powder", "size": "1 kg", "budget": 3000, "wish": "for a beginner", **k}}, headers=IN)
+
+
+def test_one_question_at_most(world):
+    world.say["Listener"].update(question="Which size do you want?", options=["500 g", "1 kg"])
+    r = talk(world, "I want a protein powder").json()
+    assert r["text"] == "Which size do you want?" and r["options"] == ["500 g", "1 kg"] and r["need"] is None
+    r = talk(world, "I want a protein powder", "Which size do you want?", "1 kg").json()             # it asked already, so it must go on
+    assert r["need"]["search"] == "whey protein powder" and r["need"]["size"] == "1 kg" and "₹3,000" in r["text"]
+
+
+def test_products_from_our_list_are_given_to_the_listener(world):
+    talk(world, "gym powder")
+    assert "MuscleBlaze Biozyme Performance Whey" in world.seen[0][1]
+
+
+def test_a_suggestion_with_real_prices(world):
+    r = advice(world).json()
+    assert r["text"] == ("I suggest Acme Whey Protein Powder 1 kg. It is rated 4.4 from 1200 reviews and suits beginners. "
+                         "The cheapest of 3 shops is Amazon.in: ₹2,399 with free delivery.")
+    assert [t["who"] for t in r["team"]] == ["Listener", "Adviser", "Judge", "Shops"]
+    shown = next(t for w, t in world.seen if w == "Adviser")
+    assert "Zed Whey" in shown and "2 kg" not in shown and "Lux" not in shown and "Shaker" not in shown       # wrong size, over budget, not a powder
+    assert len(world.calls) == 2
+
+
+def test_it_says_when_the_size_is_another_one(world):
+    world.say["Adviser"]["number"] = 1
+    t = advice(world, size="500 g").json()                                          # nothing sells 500 g here
+    assert "found no shop" in t["text"]
+    r = advice(world, size="").json()
+    assert "This is the 1 kg pack." in r["text"] and r["best"]["shop"] == "Amazon.in"
+
+
+def test_the_judge_can_change_the_choice(world):
+    world.say["Judge"] = {"ok": False, "instead": 2, "why": "It suits a beginner better"}
+    assert advice(world).json()["text"].startswith("I suggest Zed Whey Protein Powder 1 kg. It suits a beginner better.")
+
+
+@pytest.mark.parametrize("reason", ["Only ₹999 today", "It has 9999 happy buyers", "Definitely buy this", "The shop is safe", "It is the cheapest"])
+def test_made_up_numbers_and_promises_are_dropped(world, reason):
+    world.say["Adviser"]["reason"] = reason
+    t = advice(world).json()["text"]
+    assert reason not in t and "It fits what you asked for." in t
+
+
+def test_a_number_outside_the_list_and_a_small_budget(world):
+    world.say["Adviser"]["number"] = 77
+    assert "Acme" in advice(world).json()["text"]
+    assert advice(world, budget=500).json()["text"].startswith("Nothing I found costs ₹500 or less. The closest is")
+
+
+@pytest.mark.parametrize("topic, words", [("other", "only help you shop"), ("not_allowed", "pharmacist"), ("distress", "14416")])
+def test_other_topics_get_a_fixed_answer(world, topic, words):
+    world.say["Listener"]["topic"] = topic
+    r = talk(world, "hello").json()
+    assert words in r["text"] and r["need"] is None and not world.calls
+
+
+def test_when_the_shop_searches_are_used_up(world, monkeypatch):
+    monkeypatch.setattr(config, "UPLOAD_CODE", "secret")
+    monkeypatch.setattr(config, "PUBLIC_SEARCHES", 0)
+    r = advice(world).json()
+    assert "used up" in r["text"] and r["names"] and "whey" in " ".join(r["names"]).lower()
+
+
+def test_only_where_the_ai_is_allowed(world):
+    for h in ({}, {"cf-ipcountry": "GB"}):
+        assert talk(world, "hi", headers=h).status_code == 403
+        assert world.get("/api/config", headers=h).json()["chat"] is False
+    assert world.get("/api/config", headers=IN).json()["chat"] is True and not world.seen
+
+
+def test_limits_and_bad_input(world):
+    assert talk(world, "a", "b?").status_code == 422
+    assert world.post("/api/chat", json={"said": [{"who": "you", "text": "x" * 401}]}, headers=IN).status_code == 422
+    assert [talk(world, "hi").status_code for _ in range(16)][-1] == 429
+
+
+def test_a_message_with_braces_and_an_ai_failure(world, ai):
+    assert talk(world, "a {talk} {x} laptop").status_code == 200
+    ai.answer = lambda path, body: (500, {"error": {"message": "secret internal detail"}})
+    r = talk(world, "laptop")
+    assert r.status_code == 502 and "secret" not in r.text
+
+
+def test_money():
+    assert [chat.money(Decimal(x), c) for x, c in (("112990", "INR"), ("999", "INR"), ("12345678.5", "INR"), ("1299.5", "USD"))] == ["₹1,12,990", "₹999", "₹1,23,45,678.50", "$1,299.50"]
