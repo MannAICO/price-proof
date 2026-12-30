@@ -37,12 +37,21 @@ small free number of shop searches.
 - **By words** ([catalog.py](backend/app/catalog.py)): BM25 written in plain Python, with suggestions while typing and help
   for slips like "protien powdr". It uses no AI and works for everyone.
 - **By meaning (RAG):** the search and the products are turned into Gemini embeddings and compared in PostgreSQL with
-  pgvector. "White flakes falling from my hair" should find dandruff shampoo.
+  pgvector. "White flakes falling from my hair" finds dandruff shampoo.
 - **Both lists are merged** with reciprocal rank fusion. If Gemini or the database is down, the search by words still answers.
 - **The list** is [catalog.txt](backend/app/catalog.txt): about 390 products with everyday words, and no prices. The owner
   can add more on the owner page.
 - **Where the AI is off:** Google's free plan can't be offered in the EEA, Switzerland and the UK. Visitors from there, or
   from an unknown country, get the search by words.
+
+| 50 searches written before testing: is the right kind of product in the first three? | By words only | With meaning |
+|---|---|---|
+| 25 common names ("chai patti", "beard trimer") | 25 of 25 | not measured |
+| 25 needs described in other words ("my phone dies before evening") | 1 of 25 | **22 of 25** |
+
+Measured on the live site on 30 December 2026. The other three got no suggestion, so the app asks the shops. Two of the 25
+common names failed at first and the word search was fixed for them, so that 25 is not an independent score. The searches
+are in [eval/searches.json](eval/searches.json).
 
 ## Finding the cheapest shop
 
