@@ -24,9 +24,9 @@ export interface Item { title: string; shop: string; price: string; more: boolea
 export interface Found { query: string; country: string; currency: string; items: Item[]; from_photo: boolean; example: boolean }
 /** A claimed discount next to what the other shops ask today. */
 export interface Deal { others: number; same: number; usual: string; below: number }
-export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean; was: string | null; off: number; deal: Deal | null }
+export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean; was: string | null; off: number; spec: string; deal: Deal | null }
 export interface Option { size: string; stores: Store[]; winner: number | null; message: string }
-export interface Stores { title: string; currency: string; stores: Store[]; winner: number | null; by_unit: boolean; small: number | null; saving: string | null; message: string; options: Option[]; chosen: number | null; more: string[] }
+export interface Stores { title: string; currency: string; stores: Store[]; winner: number | null; by_unit: boolean; small: number | null; saving: string | null; message: string; versions: string; options: Option[]; chosen: number | null; more: string[] }
 
 /** A code that worked is remembered in this browser only. */
 export const oldCode = () => { try { return localStorage.getItem('code') ?? '' } catch { return '' } }

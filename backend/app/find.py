@@ -93,6 +93,7 @@ class Store(BaseModel):
     low: bool = False                   # far below what the other shops ask
     was: Optional[Decimal] = None       # the crossed-out price the shop shows
     off: int = 0                        # the discount it claims, in percent
+    spec: str = ""                      # memory and storage, if the shop's title says it
     deal: Optional[Deal] = None         # that claim next to what other shops ask today
 
 
@@ -113,6 +114,7 @@ class Stores(BaseModel):
     small: Optional[int] = None         # the least you can pay today, when the winner is a bigger pack
     saving: Optional[Decimal] = None
     message: str = ""
+    versions: str = ""                  # why these may not all be the same version
     options: list[Option] = []
     chosen: Optional[int] = None        # the size that was asked for
     more: list[str] = []                # usual sizes that no shop in this list has
@@ -190,6 +192,29 @@ USUAL = {"kg": ["100 g", "200 g", "250 g", "500 g", "1 kg", "2 kg", "3 kg", "4 k
 
 def _alike(a, b) -> bool:
     return bool(a and b and a[0] == b[0] and abs(a[1] - b[1]) <= Decimal("0.03") * max(a[1], b[1]))
+
+
+_SPEC = re.compile(r"(?:(\d{1,3})\s*(?:gb)?\s*[/+]\s*)?(\d{1,4})\s?(gb|tb)\b", re.I)
+
+
+def spec_of(title: str) -> str:
+    """'8/256GB' and '8 GB RAM, 256 GB' are both '8 GB, 256 GB'. Empty when the title doesn't say."""
+    got = set()
+    for a, b, unit in _SPEC.findall(title):
+        got.add(int(b) * (1024 if unit.lower() == "tb" else 1))
+        if a:
+            got.add(int(a))
+    return ", ".join(f"{n // 1024} TB" if n >= 1024 and n % 1024 == 0 else f"{n} GB" for n in sorted(got - {0}))
+
+
+def versions(ok: list[Store]) -> str:
+    """One product page can mix a 512 GB and a 1 TB laptop. Say so when the titles or the prices suggest it."""
+    kinds = [set(x.split(", ")) for x in {s.spec for s in ok if s.spec}]
+    if any(not a <= b and not b <= a for a in kinds for b in kinds):
+        return "These shops list different versions. Compare the memory and storage, not only the price."
+    if len(ok) >= 3 and max(s.total for s in ok) >= min(s.total for s in ok) * Decimal("1.5"):
+        return "Prices are far apart, so some shops may be listing a different version. Compare the model number and details on the shop's page."
+    return ""
 
 
 # ---- does a result fit what was asked for?
@@ -359,7 +384,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         own, total = size_of(name) or size_in_link(link), price + (ship or 0)
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
-                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe)
+                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe, spec=spec_of(name))
         was = _money(s.get("extracted_original_price"))
         if was and price < was <= price * 20:
             st.was, st.off = was, int((100 * (was - price) / was).quantize(Decimal(1), ROUND_HALF_UP))
@@ -402,7 +427,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             elif by_unit and s.counts and worth(s) > median(good) * 3:      # the pack size was probably misread
                 s.warnings.append("The pack size looks wrong"); s.counts = False
     mark_low([s for s in out if s.counts], worth)
-    out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s)))
+    out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s), s.delivery is None))      # same price: a known delivery cost goes first
     ok = [s for s in out if s.counts]
     res = Stores(title=title, currency=currency, stores=out, by_unit=by_unit)
     if not ok:
@@ -410,7 +435,8 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     elif len(ok) == 1:
         res.message = "Only one shop was found, so there is nothing to compare with."
     elif worth(ok[0]) == worth(ok[1]):
-        res.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
+        res.winner, res.message = 0, tie(ok[0], ok[1])
+        res.saving = worth(ok[-1]) - worth(ok[0])
     else:
         res.winner = 0
         least = min(ok, key=lambda s: s.total)
@@ -423,12 +449,20 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     res.options = by_size(out)
     if not res.options:
         deals(out)
+        res.versions = versions(ok)
     kinds = {z[0] for z in map(size_of, (o.size for o in res.options)) if z}
     if len(kinds) == 1:
         res.more = [u for u in USUAL.get(kinds.pop(), []) if not any(_alike(size_of(u), size_of(o.size)) for o in res.options)]
     asked = size_of(query)
     res.chosen = next((i for i, o in enumerate(res.options) if _alike(size_of(o.size), asked)), None)
     return res
+
+
+def tie(a: Store, b: Store) -> str:
+    if a.delivery is not None and b.delivery is None:
+        return f"{b.shop} shows the same price, but not its delivery cost."
+    end = " Neither shows its delivery cost." if a.delivery is None else ""
+    return f"{a.shop} and {b.shop} cost the same.{end}"
 
 
 def mark_low(ok: list[Store], worth) -> None:
@@ -479,7 +513,7 @@ def by_size(out: list[Store]) -> list[Option]:
 
 def option(size: str, g: list[Store]) -> Option:
     mark_low([s for s in g if s.counts], lambda s: s.total)
-    g.sort(key=lambda s: (not s.counts, s.total))
+    g.sort(key=lambda s: (not s.counts, s.total, s.delivery is None))
     ok = [s for s in g if s.counts]
     o = Option(size=size, stores=g)
     if not ok:
@@ -487,7 +521,7 @@ def option(size: str, g: list[Store]) -> Option:
     elif len(ok) == 1:
         o.message = f"Only {ok[0].shop} has this size here, so there is nothing to compare with."
     elif ok[0].total == ok[1].total:
-        o.message = f"{ok[0].shop} and {ok[1].shop} cost the same."
+        o.winner, o.message = 0, tie(ok[0], ok[1])
     else:
         o.winner = 0
         if ok[0].total < median(s.total for s in ok) * Decimal("0.7"):

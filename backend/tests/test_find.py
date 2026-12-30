@@ -64,9 +64,9 @@ def test_unknown_delivery_is_said_and_free_over_an_amount_is_not_free():
     assert r.stores[0].delivery is None and "Delivery cost" in r.message and r.stores[1].delivery == 0
 
 
-def test_no_winner_without_a_second_shop_or_when_equal():
+def test_no_winner_without_a_second_shop_and_equal_prices_are_named():
     assert run(shop("A", 2000)).winner is None
-    assert run(shop("A", 2000), shop("B", 2000)).winner is None
+    assert run(shop("A", 2000), shop("B", 2000)).winner == 0
     assert run().winner is None
 
 

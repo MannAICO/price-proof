@@ -120,9 +120,11 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
   }
   const claims = good.filter(s => s.deal), usual = claims.filter(s => s.deal!.same * 2 >= s.deal!.others)
   const known = win && !win.big && !perUnit ? good.find(s => s.big) : null
+  const worth = (s: Store) => Number(perUnit && s.unit ? s.unit.price : s.total)
+  const equal = win ? good.filter(s => worth(s) === worth(win) && (s.delivery === null) === (win.delivery === null)) : []      // more than one can be cheapest
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`} onMouseEnter={() => setHot(s)} onMouseLeave={() => setHot(null)}>
-      <div><b className="name">{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
+      <div><b className="name">{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{s.spec && `${s.spec}. `}{delivery(s)}</span>
         {badge(s)}{deal(s)}
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
       <p className="cost"><b>{money(s.total, cur)}</b>{s.off >= 5 && s.was && <s>{money(s.was, cur)}</s>}{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
@@ -163,7 +165,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
             {!found?.example && stores.more.length > 0 && <select aria-label="Search for another size" value="" disabled={!!busy} onChange={e => otherSize(e.target.value)}>
               <option value="" disabled>{busy === 'size' ? 'Searching…' : 'Other size'}</option>{stores.more.map(m => <option key={m}>{m}</option>)}</select>}
           </div>}
-          {win && <div className="answer"><div className="label"><div><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong></div>
+          {win && <div className="answer"><div className="label"><div><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : equal.length > 1 ? 'Cheapest shops' : 'Cheapest shop'}</span><strong>{equal.length === 2 ? `${win.shop} and ${equal[1].shop}` : equal.length > 2 ? `${win.shop} and ${equal.length - 1} others` : win.shop}</strong></div>
               <div className="big-price">{money(win.total, cur)}{perUnit && win.unit && <small>{win.size} pack, {money(win.unit.price, cur)} for {win.unit.per}</small>}</div></div>
             {(small || doubts(win).length > 0 || known) && <div className="facts">
               {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
@@ -171,9 +173,10 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
               {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}</div>}
           {view!.message && <p className="note">{view!.message}</p>}
           {(good.length > 2 || claims.length > 0) && <div className="market">
-            <PriceLine stores={good} value={s => Number(perUnit && s.unit ? s.unit.price : s.total)} currency={cur} hot={hot} note={perUnit ? `, for ${good[0]?.unit?.per}` : ''} />
+            <PriceLine stores={good} value={worth} currency={cur} hot={hot} note={perUnit ? `, for ${good[0]?.unit?.per}` : ''} />
             {claims.length > 0 && <p className="sum-deals"><b>Discount check:</b> {claims.length} {claims.length === 1 ? 'shop shows' : 'shops show'} a discount. {usual.length === 0 ? `${claims.length === 1 ? 'It is' : 'They are'} cheaper than most other shops.` : usual.length === claims.length ? `${claims.length === 1 ? 'It charges' : 'They charge'} no less than most other shops.` : `${usual.length} of them ${usual.length === 1 ? 'charges' : 'charge'} no less than most other shops.`}</p>}
           </div>}
+          {!one && stores.versions && <p className="note">{stores.versions}</p>}
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}
