@@ -145,3 +145,10 @@ def test_a_message_with_braces_and_an_ai_failure(world, ai):
 
 def test_money():
     assert [chat.money(Decimal(x), c) for x, c in (("112990", "INR"), ("999", "INR"), ("12345678.5", "INR"), ("1299.5", "USD"))] == ["₹1,12,990", "₹999", "₹1,23,45,678.50", "$1,299.50"]
+
+
+def test_reviews_are_mentioned_only_when_there_are_some(world):
+    world.say["Adviser"] = {"number": 2, "reason": "Highly rated by many users"}
+    assert "It fits what you asked for, but I found no reviews for it." in advice(world).json()["text"]
+    world.say["Adviser"]["number"] = 1
+    assert "Highly rated by many users." in advice(world).json()["text"]

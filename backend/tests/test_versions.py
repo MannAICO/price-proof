@@ -33,3 +33,8 @@ def test_different_storage_is_pointed_out():
 def test_prices_far_apart_are_pointed_out():
     assert "far apart" in run(("A", "Acme", 1000, 0), ("B", "Acme", 1100, 0), ("C", "Acme", 1600, 0)).versions
     assert run(("A", "Acme", 1000, 0), ("B", "Acme", 1100, 0), ("C", "Acme", 1200, 0)).versions == ""
+
+
+def test_a_well_known_shop_wins_an_equal_price():
+    r = run(("Nutrabay", "Acme", 1199, 0), ("Amazon.in", "Acme", 1199, 0), ("C", "Acme", 1300, 0))
+    assert r.stores[0].shop == "Amazon.in" and r.message == "Amazon.in and Nutrabay cost the same."

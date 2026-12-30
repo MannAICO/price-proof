@@ -427,7 +427,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             elif by_unit and s.counts and worth(s) > median(good) * 3:      # the pack size was probably misread
                 s.warnings.append("The pack size looks wrong"); s.counts = False
     mark_low([s for s in out if s.counts], worth)
-    out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s), s.delivery is None))      # same price: a known delivery cost goes first
+    out.sort(key=lambda s: (not s.counts, by_unit and not s.unit, worth(s), s.delivery is None, not s.big))      # same price: a known delivery cost goes first, then a well-known shop
     ok = [s for s in out if s.counts]
     res = Stores(title=title, currency=currency, stores=out, by_unit=by_unit)
     if not ok:
@@ -513,7 +513,7 @@ def by_size(out: list[Store]) -> list[Option]:
 
 def option(size: str, g: list[Store]) -> Option:
     mark_low([s for s in g if s.counts], lambda s: s.total)
-    g.sort(key=lambda s: (not s.counts, s.total, s.delivery is None))
+    g.sort(key=lambda s: (not s.counts, s.total, s.delivery is None, not s.big))
     ok = [s for s in g if s.counts]
     o = Option(size=size, stores=g)
     if not ok:

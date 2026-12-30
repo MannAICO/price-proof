@@ -197,6 +197,8 @@ def honest(reason: str, facts: str) -> str:
     known = set(re.findall(r"\d+(?:\.\d+)?", facts.replace(",", "")))
     if set(re.findall(r"\d+(?:\.\d+)?", reason.replace(",", ""))) - known or re.search(r"[₹$£€]|\brs\b|definitely|guarante|\bsafe\b|\bgenuine\b|cheapest", reason, re.I):
         return "It fits what you asked for."
+    if "no reviews shown" in facts and re.search(r"\brat(?:ed|ing)|review|popular|loved|best.?sell|users|buyers", reason, re.I):
+        return "It fits what you asked for, but I found no reviews for it."
     return reason if not reason or reason[-1] in ".!" else reason + "."
 
 
@@ -253,8 +255,10 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
     good = [x for x in view.stores if x.counts]
     if not good:
         return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}.", found=found, team=team)
-    best = min(good, key=lambda x: (x.total, x.delivery is None)) if view is s and s.by_unit else good[view.winner or 0]      # mixed sizes: what they pay today
-    if best.size and not find._alike(find.size_of(best.size), find.size_of(need.size)):
+    best = min(good, key=lambda x: (x.total, x.delivery is None, not x.big)) if view is s and s.by_unit else good[view.winner or 0]      # mixed sizes: what they pay today
+    if need.size and not best.size:
+        text += " The shop doesn't show the pack size, so check it."
+    elif best.size and not find._alike(find.size_of(best.size), find.size_of(need.size)):
         text += f" I didn't find {need.size}, so this is the {best.size} pack." if need.size else f" This is the {best.size} pack."
     pay = money(best.total, currency) + (" with free delivery" if best.delivery == 0 else ", delivery included" if best.delivery else ". Its delivery cost isn't shown")
     text += f" The cheapest of {len(good)} shops is {best.shop}: {pay}." if len(good) > 1 else f" I found one shop, {best.shop}: {pay}."
