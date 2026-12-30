@@ -4,7 +4,8 @@ os.environ.setdefault("GEMINI_API_KEY", "")
 import pytest                                   # noqa: E402
 from fastapi.testclient import TestClient       # noqa: E402
 
-from app import config, gemini, main, memory    # noqa: E402
+from app import config, gemini, main           # noqa: E402
+from app import db as database                 # noqa: E402
 from tests.fake_gemini import Fake              # noqa: E402
 
 DB = os.getenv("TEST_DATABASE_URL", "")
@@ -32,6 +33,4 @@ def db(monkeypatch):
     if not DB:
         pytest.skip("TEST_DATABASE_URL is not set")
     monkeypatch.setattr(config, "DATABASE_URL", DB)
-    monkeypatch.setattr(memory, "_ready", False)
-    with memory._db() as c:
-        c.execute("DELETE FROM corrections")
+    monkeypatch.setattr(database, "_ready", False)

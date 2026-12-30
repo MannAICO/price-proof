@@ -51,7 +51,7 @@ def site_of(link: str) -> str:
 
 def big(shop: str, site: str) -> bool:
     """The address decides when we have it, because anyone can call a shop 'Amazon'."""
-    return site in BIG if site else shop.strip().lower() in NAMES
+    return site in BIG if site else re.sub(r"\s+official(\s+store)?$", "", shop.strip().lower()) in NAMES
 
 
 def since(site: str) -> Optional[date]:

@@ -109,11 +109,11 @@ def test_typed_name_needs_no_ai_and_same_search_is_free(client, serp):
 
 
 def test_photo_is_read_then_searched(client, serp, ai):
-    ai.replies["Reader"] = {"seen": True, "name": "MuscleBlaze Whey", "size": "1 kg", "variant": "Chocolate"}
+    ai.reply = {"seen": True, "name": "MuscleBlaze Whey", "size": "1 kg", "variant": "Chocolate"}
     b = io.BytesIO(); Image.new("RGB", (400, 400), "white").save(b, "PNG")
     r = client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")})
     assert r.status_code == 200 and r.json()["from_photo"] and serp.seen[0]["q"] == "MuscleBlaze Whey Chocolate 1 kg"
-    ai.replies["Reader"] = {"seen": False, "name": ""}
+    ai.reply = {"seen": False, "name": ""}
     assert client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")}).status_code == 422
 
 
@@ -223,3 +223,8 @@ def test_every_shop_can_be_opened(client, serp, monkeypatch):
 @pytest.mark.parametrize("title,shown", [("Whey 8.8 lbs", "4 kg"), ("Whey 2.2 lb", "1 kg"), ("Whey 5 lb", "2.27 kg"), ("Whey 990 g", "1 kg"), ("Whey 907 g", "907 g"), ("Milk 200 ml", "200 ml")])
 def test_sizes_are_shown_the_way_shops_write_them(title, shown):
     assert find._show(find.size_of(title)) == shown
+
+
+def test_2_2_lb_is_priced_as_1_kg():
+    r = run(shop("A", 2599, title="Whey 2.2 lb"), shop("B", 2700), title="Whey")
+    assert r.stores[0].size == "1 kg" and r.stores[0].unit.price == 2599

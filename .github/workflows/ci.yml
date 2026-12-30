@@ -13,7 +13,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip, cache-dependency-path: backend/requirements-dev.txt}
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
       - run: pip install -r backend/requirements-dev.txt
       - run: pytest -q
         working-directory: backend
@@ -35,6 +34,6 @@ jobs:
         run: |
           docker run -d --name app -p 8000:8000 -m 512m price-proof
           for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
-          curl -sf localhost:8000/api/examples/phone-india | python3 -c "import json,sys; r=json.load(sys.stdin); assert any(x['winner']==1 for x in r['rows']); print('example ok')"
+          curl -sf localhost:8000/api/find/stores -H 'content-type: application/json' -d '{"token":"example-1","example":true}' | python3 -c "import json,sys; assert json.load(sys.stdin)['stores']; print('example ok')"
           curl -sf localhost:8000/ | grep -q PriceProof
           docker stats --no-stream app

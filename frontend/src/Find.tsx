@@ -117,8 +117,8 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
 
   const one = stores && size !== null ? stores.options[size] : null, view = one ?? stores
   const cur = stores?.currency ?? 'INR', win = view?.winner != null ? view.stores[view.winner] : null
-  const small = !one && stores?.small != null ? stores.stores[stores.small] : null, perUnit = !one && !!stores?.by_unit
-  const good = view?.stores.filter(s => s.counts) ?? [], bad = view?.stores.filter(s => !s.counts) ?? []
+  const good = view?.stores.filter(s => s.counts) ?? [], perUnit = !one && !!stores?.by_unit && new Set(good.map(s => s.size)).size > 1      // one size only: just the price
+  const small = perUnit && stores?.small != null ? stores.stores[stores.small] : null, bad = view?.stores.filter(s => !s.counts) ?? []
   const otherSize = (v: string) => run('size', async () => {               // no shop here has it: look for it, and stay on this page
     const o = await send<Option>('/api/find/size', { title: stores!.title, size: v, country: found!.country, code })
     const options = [...stores!.options, o].sort((a, b) => amount(a.size) - amount(b.size))

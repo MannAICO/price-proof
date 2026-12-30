@@ -6,28 +6,19 @@
    shops that sell it, with delivery and the price for 1 kg when pack sizes differ.
 2. **Is the discount real?** A shop says 50% off, but how many other shops charge the same today? The app counts them.
 3. **See who is selling.** Well-known shops are marked, and new or unusually cheap ones say "check first".
-
-There is also a separate page, [/offers](https://price-proof-0fdi.onrender.com/offers), that compares **card offers** on
-screenshots of two or three shops and marks **every number on your own screenshot**. When it isn't sure, it says so.
+4. **Not sure what to buy?** Ask the helper in the chat. It suggests one real product and explains why.
 
 **Live demo:** https://price-proof-0fdi.onrender.com (free plan: the first visit after a quiet spell can take up to a
-minute to wake up). The examples need no sign-in.
+minute to wake up). The search and the example need no sign-in.
 
 | The main page | A result (made-up example) |
 |---|---|
 | ![Main page](docs/screenshots/home.png) | ![Result](docs/screenshots/find.png) |
 
-| Compare every way of paying |
-|---|
-| ![Result](docs/screenshots/result.png) |
-
 ## The problem
 
-Shops show a "lowest price", but it often needs one special card, leaves out a small fee, or counts cashback that comes
-months later. On a real phone page, "Lowest price for you" was ₹1,57,900 for a visitor who wasn't even signed in. With
-UPI, the price was ₹1,65,199.
-
-AI can read such a page, but it can also misread a number, and a wrong price is worse than no price.
+The same product costs very different amounts in different shops. Delivery is added late, a 500 g pack looks cheaper than a
+1 kg one, and "50% off" is often just the price everybody charges. Checking ten shops by hand takes too long.
 
 ## Our own product search
 
@@ -91,122 +82,81 @@ suggests one product ([chat.py](backend/app/chat.py)).
 - A case, another size, or a Pro Max when you asked for a Pro is kept apart from the matches.
 - The same search within three hours doesn't use the free limit again.
 
-## What it does with screenshots
-
-1. **Reads the screenshots.** Gemini finds the price, delivery, small fees, and each offer with its conditions.
-2. **Proves every number.** A second reader (Tesseract OCR) must find the same number on the picture. If both agree, it
-   is marked yellow. If not, it is marked orange, **and no winner is named from it**.
-3. **Compares every way of paying at once.** The cheapest shop can be different for UPI and for an SBI card.
-4. **Explains what it didn't use:** "Exchange your old phone: you need an old item to give in exchange".
-5. **Keeps cashback apart.** You see it, but it isn't taken off today's price.
-6. **Refuses unfair comparisons.** Pro and Pro Max, or 256 GB and 512 GB, are not the same product.
-7. **Lets you correct it.** Change a number and everything is worked out again.
-8. **Learns.** Corrected offers are saved as text in a vector database and shown to the AI the next time it sees a
-   similar offer.
-
-| A misread number is caught (orange) | Two different phones: no comparison |
-|---|---|
-| ![Caught](docs/screenshots/caught.png) | ![Different](docs/screenshots/different.png) |
-
 ## How it works
 
 ```mermaid
 flowchart LR
-  U[Screenshots] --> O[Tesseract OCR<br/>every word and its place]
-  O -- lines that look like offers --> M[(pgvector<br/>approved corrections)]
-  M -- similar examples --> G
-  U --> G[Gemini<br/>price, fees, offers]
-  U -. optional .-> C[CrewAI team<br/>Reader, Matcher, Checker]
-  M -.-> C
-  G & C --> P{Proof check<br/>do both readers agree?}
-  O --> P
-  P --> T[Price table<br/>plain Python]
-  T --> W[Result with boxes]
-  W -- correction, after the owner approves it --> M
+  T[Typed words] --> S[Our own search<br/>words + meaning]
+  P[Product photo] --> G[Gemini<br/>reads the packet]
+  C[Chat] --> L[Listener agent]
+  D[(Neon PostgreSQL<br/>pgvector)] --- S
+  S -- products as context --> L
+  S & G & L --> A[SerpApi<br/>Google Shopping]
+  A --> V[Adviser and Judge agents]
+  A --> K[Plain Python<br/>delivery, pack size, discount, seller]
+  V --> K
+  K --> W[Cheapest shop]
 ```
 
 | Part | Tools |
 |---|---|
-| Reading | Gemini API (images in, checked JSON out), Tesseract OCR, OpenCV |
-| Shop search | SerpApi (Google Shopping) |
-| Agents | CrewAI: three agents, optional |
-| Memory (RAG) | PostgreSQL + pgvector, Gemini embeddings |
+| Search by meaning (RAG) | Gemini embeddings, PostgreSQL + pgvector (Neon) |
+| Agents | CrewAI: three agents |
+| AI model | Gemini API with checked JSON answers |
+| Shop prices | SerpApi (Google Shopping) |
 | Backend | Python, FastAPI, Pydantic |
 | Website | React, TypeScript, Vite |
 | Quality | pytest, GitHub Actions, Docker, Render |
 
 ### Decisions worth explaining
 
-- **The AI reads, plain code calculates.** A model can get sums wrong. Python doesn't, and it can be tested.
-- **Two readers of different kinds.** Gemini understands meaning but gives no proof. OCR understands nothing but knows
-  exactly where each word is.
-- **The ₹ trap.** Tesseract doesn't know ₹ and often reads **₹7,000 as 27,000**. Just ignoring the first digit would
-  also "prove" a real 27,000 that the AI misread as 7,000. So the app looks at the shape of the first character, and
-  counts the digits in the picture ([proof.py](backend/app/proof.py)).
-- **RAG only where it helps.** There are few documents here, so there's nothing to search in the usual way. The vector
-  database is used to find *earlier corrections with a similar meaning*.
-- **Strangers can't teach it wrong things.** A correction is used only after the owner approves it at `/review`.
-- **The team is a choice, not the default.** It needs three model calls instead of one.
+- **The AI chooses, plain code calculates.** A model can get sums wrong or make up a price. Python doesn't, and it can be
+  tested.
+- **Two searches instead of one.** Search by words is fast, free and good with names. Search by meaning is good with needs.
+  Together they cover each other's weak side.
+- **Our own list comes before Google.** It costs no shop search, and there are only 250 free ones a month.
+- **The country decides if the AI is on.** When the country isn't known, the AI stays off.
 
-## How good is it?
-
-**The proof check**, on 50 made-up screenshots that weren't used while building it (`eval/`):
-
-| Test | Result |
-|---|---|
-| Right numbers found in the right place | **261 of 267 (97.8%)** |
-| Wrong numbers caught (a digit changed, lost, added or swapped) | **234 of 236 (99.2%)** |
-| Same or different product | 25 of 25 pairs |
-
-This is the hard version: the app wasn't told where to look. The screenshots are drawn by `eval/make_shots.py` in
-invented shops, five fonts and four currencies, so they're cleaner than some real pages. The product check was given the
-right product details.
-
-**How well Gemini reads, and whether the CrewAI team is better than one call, is not measured yet.** The test for it is
-ready: `eval/score_reader.py`. The automated tests use a pretend Gemini and a
-pretend SerpApi, so they prove the code, not the model or the real search results.
+The automated tests use a pretend Gemini and a pretend SerpApi, so they prove the code, not the model or the real search
+results.
 
 ## Privacy
 
-- Screenshots are read in memory and **never saved**. Card numbers are never asked for.
-- They are sent to Google's Gemini. On the free plan, Google may use them to improve its products and people may read
-  them, so the app asks you to hide personal details first.
-- Google's terms don't allow the free plan for apps offered to users in the EEA, Switzerland or the UK. So on a public
-  site, uploads need an access code, and the examples never call Gemini.
-- A photo goes to Gemini too. Only the product name goes to SerpApi.
-- Only the words of a corrected offer are saved. Text with phone numbers, emails or long numbers is refused.
+- Photos and chats are used in memory and **never saved** by this app.
+- They go to Google's Gemini. On the free plan, Google may use them to improve its products and people may read them, so the
+  app asks you not to send personal details.
+- Google's terms don't allow the free plan for apps offered to users in the EEA, Switzerland or the UK. The chat and the
+  search by meaning are off there, and photos need an access code everywhere.
+- SerpApi gets only the search words.
 
 ## Run it
 
 ```bash
-docker compose up --build        # then open http://localhost:8000 (the examples need no key)
+docker compose up --build        # then open http://localhost:8000 (the example needs no key)
 ```
 
-To read your own screenshots, get a key from [Google AI Studio](https://aistudio.google.com/) and put it in `.env`
-(see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
+For the chat, photos and search by meaning, get a key from [Google AI Studio](https://aistudio.google.com/) and put it in `.env`
+(see [.env.example](.env.example)). For shop prices, add a key from [SerpApi](https://serpapi.com/). The AI parts also need to know
+the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 159 tests; needs Tesseract
-python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
-GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 136 tests
+python ../eval/score_search.py                                       # how good the search is
 ```
 
 ## Limits
 
-- It knows only what is on the screenshot. Bank offers can have hidden rules, such as one use for each card.
-- Long product pages may need the price and the offers in one screenshot.
-- OCR is set up for English pages. Other languages need another Tesseract language pack.
-- The shop search shows what Google Shopping lists, not every shop, and those prices can be a little old. It doesn't know
-  card offers: that's what the screenshots are for.
+- It shows what Google Shopping lists, not every shop, and those prices can be a little old. It doesn't know bank card offers.
+- The product list is small and was written with AI help, so a few names may be old models.
+- The discount check knows only today's prices.
 - SerpApi's free plan has 250 searches a month. One comparison uses two. Visitors can type a name without a code, but share
-  a small daily number (`PUBLIC_SEARCHES`). Photos and screenshots need the code.
+  a small daily number (`PUBLIC_SEARCHES`). One chat suggestion uses two as well.
 
 ## Similar projects
 
-Searching shops for the lowest price is common. Finding the best price for your card isn't a new idea. [Hidden Best Price](https://github.com/akshaygoel7/hidden-best-price)
-works it out from typed offer text, and [YaarCard](https://yaarcard.com) picks your best card on Amazon and Flipkart.
-PriceProof adds screenshots as input, all ways of paying in one table, and proof for each number.
+Comparing prices isn't a new idea, and shopping chatbots exist too. Keepa checks discounts with old prices. PriceProof compares a
+discount with what other shops charge today, shows facts about the seller, and says how the AI team chose.
 
 ## Author
 
-Mann Makwana. Portfolio project. Not connected to any shop or bank.
+Mann Makwana. Portfolio project. Not connected to any shop.

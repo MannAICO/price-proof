@@ -2,7 +2,6 @@
 **/node_modules
 **/__pycache__
 backend/app/static
-backend/app/example_data/*.result.json
 .env
 docs
 eval

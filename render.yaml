@@ -1,5 +1,5 @@
 # Render Blueprint. Everything marked sync: false is typed in on Render, never in GitHub.
-# Leave GEMINI_API_KEY and DATABASE_URL empty to run only the examples.
+# Leave GEMINI_API_KEY and DATABASE_URL empty to run only the example.
 services:
   - type: web
     name: price-proof
@@ -11,7 +11,7 @@ services:
         sync: false
       - key: SERPAPI_KEY        # shop search
         sync: false
-      - key: UPLOAD_CODE        # visitors need this code to upload their own screenshots
+      - key: UPLOAD_CODE        # visitors need this code to search with a photo
         generateValue: true
       - key: DATABASE_URL       # PostgreSQL with pgvector, for example Neon
         sync: false

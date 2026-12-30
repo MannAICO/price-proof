@@ -94,3 +94,8 @@ def test_the_same_offer_is_listed_once():
     s = lambda n, p: {"name": n, "title": "Whey 1 kg", "extracted_price": p, "link": "https://www.nykaaman.com/x"}
     r = find.compare({"product_results": {"title": "Whey 1 kg", "stores": [s("Nykaa Man", 3799), s("Nykaa Man", 3799), s("Nykaa Man", 3899), s("Truemeds", 3599)]}}, "", "INR")
     assert [(x.shop, int(x.price)) for x in r.stores] == [("Truemeds", 3599), ("Nykaa Man", 3799), ("Nykaa Man", 3899)] and r.stores[1].big
+
+
+def test_an_official_shop_of_a_known_name():
+    assert trust.big("HealthKart Official", "") and trust.big("MuscleBlaze Official Store", "") and not trust.big("HealthKart Official", "health-kart.shop")
+    assert not trust.big("Official Deals", "")

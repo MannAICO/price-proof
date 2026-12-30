@@ -21,7 +21,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
-from . import config, gemini, memory
+from . import config, db, gemini
 from .find import _SIZE
 
 FILE = Path(__file__).parent / "catalog.txt"
@@ -155,10 +155,10 @@ _index: dict = {"at": 0.0, "index": Index(BASE)}
 
 def index() -> Index:
     """The file's products and the owner's. The owner's list is read again every five minutes."""
-    if memory.on() and time.monotonic() - _index["at"] > 300 or not _index["at"]:
+    if db.on() and time.monotonic() - _index["at"] > 300 or not _index["at"]:
         _index["at"] = time.monotonic()
         try:
-            _index["index"] = Index(BASE + (own() if memory.on() else []))
+            _index["index"] = Index(BASE + (own() if db.on() else []))
         except Exception as e:                                      # the search must work without the database
             log.warning("own products not read: %s", type(e).__name__)
     return _index["index"]
@@ -171,7 +171,7 @@ _ready = False
 
 def _db():
     global _ready
-    c = memory._db()
+    c = db.connect()
     if not _ready:
         c.execute("CREATE TABLE IF NOT EXISTS own_products (id serial PRIMARY KEY, name varchar(100) UNIQUE NOT NULL, kind varchar(60) NOT NULL, words varchar(200) NOT NULL DEFAULT '')")
         c.execute("CREATE TABLE IF NOT EXISTS product_vectors (text varchar(500) NOT NULL, embedder text NOT NULL, embedding vector(768) NOT NULL, PRIMARY KEY (text, embedder))")
@@ -186,7 +186,7 @@ def _unit(v: list[float]) -> str:
 
 def build(wait: float = 30) -> int:
     """Embed the products that have no vector yet. In small groups with pauses, because the free plan has a limit per minute."""
-    if not (memory.on() and config.GEMINI_API_KEY):
+    if not (db.on() and config.GEMINI_API_KEY):
         return 0
     done, tries = 0, 0
     with _db() as c:
@@ -216,7 +216,7 @@ def start() -> None:
             build()
         except Exception as e:
             log.warning("products not embedded: %s", type(e).__name__)
-    if memory.on() and config.GEMINI_API_KEY:
+    if db.on() and config.GEMINI_API_KEY:
         threading.Thread(target=job, daemon=True).start()
 
 
@@ -245,7 +245,7 @@ def _vector(query: str) -> Optional[str]:
 
 def by_meaning(query: str, everywhere: bool) -> Optional[list[tuple[int, float]]]:
     """(product, likeness), best first. None when the search by meaning isn't available right now."""
-    if not (memory.on() and config.GEMINI_API_KEY):
+    if not (db.on() and config.GEMINI_API_KEY):
         return None
     ix = index()
     place = {p.text: i for i, p in enumerate(ix.products) if p.everywhere or not everywhere}

@@ -167,13 +167,15 @@ def size_in_link(link: str) -> tuple[str, Decimal] | None:
     return got if got and got[1] <= (30 if got[0] != "piece" else 500) else None
 
 
+def _round(n: Decimal) -> Decimal:
+    whole = n.quantize(Decimal(1), ROUND_HALF_UP)
+    return whole if whole and abs(n - whole) <= Decimal("0.01") * whole else n              # 8.8 lb is sold as 4 kg, not as 3.99 kg
+
+
 def _show(size: tuple[str, Decimal] | None) -> str:
     if not size:
         return ""
-    kind, n = size
-    whole = n.quantize(Decimal(1), ROUND_HALF_UP)
-    if whole and abs(n - whole) <= Decimal("0.01") * whole:                 # 8.8 lb is sold as 4 kg, not as 3.99 kg
-        n = whole
+    kind, n = size[0], _round(size[1])
     if kind != "piece" and n < 1:
         kind, n = {"kg": "g", "litre": "ml"}[kind], n * 1000
     text = f"{n:.2f}".rstrip("0").rstrip(".")
@@ -183,7 +185,7 @@ def _show(size: tuple[str, Decimal] | None) -> str:
 def _unit(price: Decimal, size) -> Unit | None:
     if not size or size[1] < Decimal("0.02"):
         return None
-    return Unit(price=(price / size[1]).quantize(Decimal("0.01"), ROUND_HALF_UP), per=f"1 {size[0]}")
+    return Unit(price=(price / _round(size[1])).quantize(Decimal("0.01"), ROUND_HALF_UP), per=f"1 {size[0]}")
 
 
 USUAL = {"kg": ["100 g", "200 g", "250 g", "500 g", "1 kg", "2 kg", "3 kg", "4 kg", "5 kg", "8 kg", "10 kg"],

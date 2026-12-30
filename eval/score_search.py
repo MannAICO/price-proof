@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, ".")
 from app import catalog  # noqa: E402
 
-ai = catalog.build() >= 0 and bool(catalog.memory.on() and catalog.config.GEMINI_API_KEY)
+ai = catalog.build() >= 0 and bool(catalog.db.on() and catalog.config.GEMINI_API_KEY)
 for group, rows in json.loads(Path(__file__).with_name("searches.json").read_text()).items():
     for use in ([False, True] if ai else [False]):
         good, wrong = 0, []
