@@ -1,0 +1,502 @@
+# The app's own product list. Names and everyday words only, never prices.
+# A line starting with "=" opens a group:  = type | other words people use | in (sold mainly in India) or all
+# Every line below it is one product.
+
+= whey protein powder | gym powder, muscle building, body building, supplement, after workout | in
+MuscleBlaze Biozyme Performance Whey
+MuscleBlaze Raw Whey Isolate
+Optimum Nutrition Gold Standard 100% Whey
+MyProtein Impact Whey Protein
+AS-IT-IS Whey Protein Concentrate
+Nutrabay Gold Whey Protein
+The Whole Truth Whey Protein
+= plant protein powder | vegan protein, dairy free, lactose free, pea protein | in
+OZiva Plant Protein
+Plix Plant Protein
+Cosmix Plant Protein
+= mass gainer | weight gain powder, bulking, skinny | in
+MuscleBlaze Mass Gainer XXL
+Optimum Nutrition Serious Mass
+GNC Pro Performance Weight Gainer
+= creatine | strength supplement, pre workout, monohydrate | in
+MuscleBlaze Creatine Monohydrate
+Wellcore Creatine Monohydrate
+Optimum Nutrition Micronised Creatine Powder
+= protein bar | healthy snack, energy bar | in
+Yoga Bar 20g Protein Bar
+RiteBite Max Protein Bar
+The Whole Truth Protein Bar
+= peanut butter | bread spread, nut butter | in
+Pintola All Natural Peanut Butter
+MyFitness Peanut Butter
+Alpino Natural Peanut Butter
+Sundrop Peanut Butter
+= oats | porridge, breakfast, weight loss food | in
+Quaker Oats
+Saffola Masala Oats
+Yoga Bar Dark Chocolate Oats
+Pintola High Protein Oats
+= breakfast cereal | cornflakes, muesli, granola | in
+Kellogg's Corn Flakes
+Kellogg's Chocos
+Bagrry's Crunchy Muesli
+True Elements Muesli
+= tea | chai, chai patti, leaf tea | in
+Tata Tea Gold
+Tata Tea Premium
+Brooke Bond Red Label Tea
+Wagh Bakri Premium Tea
+Taj Mahal Tea
+Society Tea
+= green tea | detox tea, slimming tea | in
+Lipton Green Tea
+Tetley Green Tea
+Organic India Tulsi Green Tea
+= coffee | instant coffee, filter coffee, caffeine | in
+Nescafe Classic Coffee
+Nescafe Gold Blend Coffee
+Bru Instant Coffee
+Davidoff Rich Aroma Coffee
+Continental Xtra Coffee
+= honey | natural sweetener, shahad, madh | in
+Dabur Honey
+Saffola Honey
+Patanjali Honey
+= ghee | desi ghee, clarified butter | in
+Amul Pure Ghee
+Mother Dairy Cow Ghee
+Aashirvaad Svasti Ghee
+Patanjali Cow Ghee
+= cooking oil | sunflower oil, mustard oil, tel, frying | in
+Fortune Sunlite Refined Sunflower Oil
+Saffola Gold Oil
+Fortune Kachi Ghani Mustard Oil
+Figaro Olive Oil
+= rice | basmati, biryani rice, chawal | in
+India Gate Basmati Rice Classic
+Daawat Rozana Super Basmati Rice
+Fortune Biryani Special Basmati Rice
+= atta | wheat flour, roti flour, chapati | in
+Aashirvaad Shudh Chakki Atta
+Fortune Chakki Fresh Atta
+Pillsbury Chakki Fresh Atta
+= instant noodles | quick snack, ramen, two minute noodles | in
+Maggi 2-Minute Masala Noodles
+Sunfeast Yippee Magic Masala Noodles
+Wai Wai Noodles
+Ching's Secret Schezwan Noodles
+= chocolate | sweet gift, candy | in
+Cadbury Dairy Milk Silk
+Ferrero Rocher Chocolate Box
+Amul Dark Chocolate
+KitKat Chocolate
+= baby food | infant cereal, weaning food | in
+Nestle Cerelac Wheat Apple
+Slurrp Farm Organic Baby Cereal
+Early Foods Organic Ragi Porridge
+= diapers | nappy, nappies, newborn, baby pants | in
+Pampers Premium Care Pants
+Huggies Wonder Pants
+MamyPoko Pants Extra Absorb
+Himalaya Total Care Baby Pants
+= shampoo | hair wash, hair fall, clean hair | in
+Dove Hair Fall Rescue Shampoo
+L'Oreal Paris Total Repair 5 Shampoo
+Tresemme Keratin Smooth Shampoo
+Mamaearth Onion Shampoo
+= anti dandruff shampoo | dandruff, flakes, scalp | in
+Head & Shoulders Anti Dandruff Shampoo
+Clear Anti Dandruff Shampoo
+Himalaya Anti Dandruff Shampoo
+= hair oil | champi, hair growth, coconut oil, massage | in
+Parachute Coconut Oil
+Indulekha Bringha Hair Oil
+Bajaj Almond Drops Hair Oil
+Dabur Amla Hair Oil
+= face wash | cleanser, pimple, acne, oily skin | in
+Cetaphil Gentle Skin Cleanser
+Himalaya Purifying Neem Face Wash
+Garnier Men Acno Fight Face Wash
+Minimalist Salicylic Acid Face Wash
+= sunscreen | sunblock, SPF, sun protection, tan | in
+Minimalist SPF 50 Sunscreen
+Neutrogena Ultra Sheer Sunscreen
+La Shield Sunscreen Gel
+The Derma Co 1% Hyaluronic Sunscreen
+Aqualogica Glow+ Dewy Sunscreen
+= moisturiser | cream, lotion, moisturizer, dry skin, winter cream | in
+Nivea Soft Cream
+Cetaphil Moisturising Lotion
+Pond's Super Light Gel
+Vaseline Intensive Care Body Lotion
+Boroline Antiseptic Cream
+= toothpaste | teeth, dental, brushing | in
+Colgate Strong Teeth Toothpaste
+Sensodyne Fresh Mint Toothpaste
+Dabur Red Paste
+Pepsodent Germicheck Toothpaste
+= electric toothbrush | powered brush, oral care | all
+Oral-B Pro Electric Toothbrush
+Philips Sonicare Electric Toothbrush
+Colgate ProClinical Electric Toothbrush
+= perfume | fragrance, scent, deodorant, body spray, smell good | in
+Bella Vita Luxury CEO Man Perfume
+Fogg Scent Xtremo
+Denver Hamilton Perfume
+Wild Stone Edge Perfume
+Skinn by Titan Raw Perfume
+= trimmer | beard, shaving machine, grooming, hair clipper | in
+Philips BT3221 Beard Trimmer
+Mi Xiaomi Beard Trimmer 2
+Nova NHT 1076 Trimmer
+Syska HT300 Trimmer
+Braun All-in-One Trimmer
+= hair dryer | blow dryer, dry wet hair | in
+Philips HP8100 Hair Dryer
+Havells HD3151 Hair Dryer
+Vega Go Handy Hair Dryer
+Dyson Supersonic Hair Dryer
+= detergent | washing powder, laundry, clean clothes, liquid detergent | in
+Surf Excel Matic Liquid Detergent
+Ariel Matic Washing Powder
+Tide Plus Double Power Detergent
+Ghadi Detergent Powder
+= wireless earbuds | TWS, bluetooth earphones, airpods, ear buds, music while running | in
+boAt Airdopes 141
+boAt Airdopes 131
+Noise Buds VS104
+realme Buds T300
+OnePlus Nord Buds 3
+JBL Wave Buds
+Sony WF-C700N
+= apple earbuds | wireless earbuds, bluetooth earphones, airpods | all
+Apple AirPods 4
+Apple AirPods Pro 3
+= headphones | over ear, headset, noise cancelling, block noise, travel | all
+Sony WH-1000XM6
+Sony WH-CH720N
+Bose QuietComfort Ultra Headphones
+JBL Tune 770NC
+boAt Rockerz 450
+= wired earphones | earphones with mic, cable earphones, 3.5mm | in
+boAt BassHeads 100
+JBL C100SI
+Realme Buds 2
+Sony MDR-EX14AP
+= bluetooth speaker | portable speaker, party music, wireless speaker | all
+JBL Flip 7
+JBL Go 4
+boAt Stone 352
+Marshall Emberton III
+Sony SRS-XB100
+= soundbar | home theatre, tv speaker, better tv sound | in
+boAt Aavante Bar 1160
+JBL Bar 2.1 Deep Bass
+Sony HT-S20R
+Zebronics Juke Bar 9500 Pro
+= smartwatch | fitness watch, step counter, digital watch, heart rate | in
+Noise ColorFit Pro 5
+Fire-Boltt Ninja Call Pro
+boAt Wave Call 2
+Fastrack Limitless Smartwatch
+Samsung Galaxy Watch8
+= apple watch | smartwatch, fitness watch | all
+Apple Watch Series 11
+Apple Watch SE 3
+= iphone | phone, smartphone, mobile, apple phone | all
+Apple iPhone 17
+Apple iPhone 17 Pro
+Apple iPhone 17 Pro Max
+Apple iPhone Air
+Apple iPhone 16
+Apple iPhone 16e
+= samsung phone | phone, smartphone, mobile, android | all
+Samsung Galaxy S25
+Samsung Galaxy S25 Ultra
+Samsung Galaxy Z Flip7
+Samsung Galaxy A56
+Samsung Galaxy M36
+= android phone | phone, smartphone, mobile, 5g phone | in
+OnePlus 13R
+OnePlus Nord 5
+Redmi Note 14 5G
+realme 14 Pro
+Vivo T4 5G
+Motorola Edge 60 Fusion
+Nothing Phone (3a)
+Google Pixel 10
+= tablet | big screen, drawing, reading, ipad | all
+Apple iPad 11th Generation
+Apple iPad Air M3
+Samsung Galaxy Tab S10 FE
+Xiaomi Pad 7
+OnePlus Pad 3
+= laptop | notebook computer, student laptop, office work, coding | all
+Apple MacBook Air M4
+HP 15 Laptop
+HP Pavilion 14
+Lenovo IdeaPad Slim 3
+Dell Inspiron 15
+ASUS Vivobook 15
+Acer Aspire 3
+= gaming laptop | play games, graphics card, rtx, powerful laptop | all
+ASUS TUF Gaming F15
+Lenovo LOQ
+HP Victus 15
+Acer Nitro V
+ASUS ROG Strix G16
+= game console | playstation, xbox, video games, ps5, controller | all
+Sony PlayStation 5 Slim
+Xbox Series S
+Nintendo Switch 2
+= computer mouse | wireless mouse, pointer, office mouse | all
+Logitech M185 Wireless Mouse
+Logitech MX Master 3S
+Logitech G102 Gaming Mouse
+HP Z3700 Wireless Mouse
+= keyboard | typing, mechanical keyboard, wireless keyboard | all
+Logitech K380 Keyboard
+Logitech MK215 Keyboard and Mouse
+Redragon K617 Fizz Keyboard
+= monitor | computer screen, second screen, display, pc screen | all
+LG 24MR400 Monitor
+Samsung Essential Monitor S3
+BenQ GW2490 Monitor
+Dell 27 Monitor S2725HS
+= printer | ink tank, print documents, scanner, xerox | in
+HP Smart Tank 589 Printer
+Canon PIXMA G3000 Printer
+Epson EcoTank L3250 Printer
+Brother HL-L2321D Printer
+= pen drive | usb stick, flash drive, memory stick | all
+SanDisk Ultra Dual Drive
+SanDisk Cruzer Blade
+HP v236w Pen Drive
+= external storage | hard disk, portable ssd, backup photos, hard drive | all
+Samsung T7 Portable SSD
+Seagate Expansion Portable Hard Drive
+WD Elements Portable Hard Drive
+SanDisk Extreme Portable SSD
+= power bank | portable charger, phone battery dies, travel charger | in
+Mi Power Bank 3i
+Ambrane 20000mAh Power Bank
+URBN 10000mAh Power Bank
+Anker PowerCore Power Bank
+= wifi router | internet, broadband, slow wifi, mesh | in
+TP-Link Archer C6 Router
+TP-Link Deco Mesh Router
+D-Link DIR-825 Router
+= camera | photography, dslr, mirrorless, vlogging, take photos | all
+Canon EOS R50
+Sony Alpha ZV-E10 II
+Nikon Z50 II
+GoPro HERO13 Black
+Instax Mini 12
+= television | tv, smart tv, led tv, 4k, watch movies | in
+Samsung Crystal 4K Smart TV
+LG UHD 4K Smart TV
+Sony Bravia 4K TV
+Xiaomi Smart TV
+TCL 4K QLED TV
+= streaming stick | make tv smart, cast, netflix on tv | all
+Amazon Fire TV Stick 4K
+Google TV Streamer
+= air conditioner | ac, cool room, split ac, summer, cooling | in
+Voltas 1.5 Ton Inverter Split AC
+LG 1.5 Ton Dual Inverter Split AC
+Daikin 1.5 Ton Split AC
+Lloyd 1.5 Ton Inverter Split AC
+= air cooler | cooler, cheap cooling, desert cooler | in
+Symphony Diet 12T Air Cooler
+Crompton Ozone Desert Air Cooler
+Bajaj Platini Air Cooler
+= fan | ceiling fan, table fan, pankha, bldc fan | in
+Atomberg Renesa Ceiling Fan
+Havells Stealth Air Ceiling Fan
+Crompton Hill Briz Ceiling Fan
+Orient Electric Aeroslim Fan
+= room heater | winter, warm room, blower | in
+Orpat OEH-1220 Fan Heater
+Bajaj Blow Hot Room Heater
+Havells Cista Room Heater
+= water heater | geyser, hot water, bath | in
+AO Smith Storage Water Heater
+Bajaj Shakti Water Heater
+Crompton Arno Neo Geyser
+Havells Monza Water Heater
+= refrigerator | fridge, freezer, keep food cold | in
+LG Single Door Refrigerator
+Samsung Double Door Refrigerator
+Whirlpool 184 L Refrigerator
+Godrej Edge Refrigerator
+= washing machine | washer, wash clothes, front load, top load | in
+LG 7 Kg Front Load Washing Machine
+Samsung 7 Kg Top Load Washing Machine
+Whirlpool Royal Plus Washing Machine
+IFB Senator Front Load Washing Machine
+= microwave oven | heat food, reheat, otg, baking | in
+LG Convection Microwave Oven
+Samsung 28 L Convection Microwave Oven
+IFB 20 L Solo Microwave Oven
+Panasonic 20 L Solo Microwave Oven
+= air fryer | fry without oil, healthy frying, less oil | all
+Philips Essential Air Fryer
+Ninja Foodi Air Fryer
+Pigeon Healthifry Air Fryer
+INALSA Air Fryer
+= mixer grinder | mixie, blender, grind masala, chutney | in
+Philips HL7756 Mixer Grinder
+Bajaj Rex Mixer Grinder
+Preethi Zodiac Mixer Grinder
+Prestige Iris Mixer Grinder
+Butterfly Jet Elite Mixer Grinder
+= smoothie blender | portable blender, juice, shakes | in
+NutriPro Bullet Blender
+Philips Daily Collection Blender
+BlendJet 2 Portable Blender
+= induction cooktop | electric stove, cook without gas, chulha | in
+Prestige PIC 20 Induction Cooktop
+Philips Viva Collection Induction Cooktop
+Pigeon Cruise Induction Cooktop
+= electric kettle | boil water, make tea quickly, hostel | in
+Pigeon Amaze Plus Electric Kettle
+Prestige PKOSS Electric Kettle
+Philips HD9306 Electric Kettle
+= pressure cooker | cook dal, cooker, kitchen | in
+Prestige Svachh Pressure Cooker
+Hawkins Contura Pressure Cooker
+Pigeon Special Pressure Cooker
+= water purifier | ro, drinking water, clean water, filter | in
+Kent Grand RO Water Purifier
+Aquaguard Aura RO Water Purifier
+Pureit Copper+ RO Water Purifier
+= vacuum cleaner | dust, clean floor, robot vacuum, mop | in
+Dyson V8 Vacuum Cleaner
+Eureka Forbes Vacuum Cleaner
+Xiaomi Robot Vacuum Cleaner
+Inalsa Vacuum Cleaner
+= iron | press clothes, steam iron, remove creases | in
+Philips GC1905 Steam Iron
+Bajaj DX-6 Dry Iron
+Philips Handheld Garment Steamer
+= water bottle | flask, thermos, keep water hot, steel bottle | in
+Milton Thermosteel Flask
+Borosil Hydra Bottle
+Cello Water Bottle
+Stanley Quencher Tumbler
+= mattress | bed, gadda, sleep, back pain | in
+Wakefit Orthopaedic Memory Foam Mattress
+Sleepwell Ortho Mattress
+SleepyCat Mattress
+Duroflex Mattress
+= office chair | study chair, sit long hours, ergonomic chair | in
+Green Soul Office Chair
+CELLBELL Office Chair
+ASTRIDE Ergonomic Office Chair
+= running shoes | sports shoes, jogging, sneakers, gym shoes | all
+Nike Revolution 8 Running Shoes
+Adidas Ultraboost Running Shoes
+Puma Softride Running Shoes
+Campus Running Shoes
+Asics Gel-Contend Running Shoes
+= backpack | bag, school bag, laptop bag, college bag | in
+Safari Laptop Backpack
+Skybags Backpack
+Wildcraft Backpack
+American Tourister Backpack
+= suitcase | trolley bag, luggage, travel bag, cabin bag | in
+American Tourister Trolley Bag
+Safari Pentagon Trolley Bag
+Skybags Trolley Bag
+VIP Suitcase
+= dumbbells | home gym, weights, lift weights, exercise at home | in
+Kore PVC Dumbbells Set
+Boldfit Neoprene Dumbbells
+Cockatoo Dumbbells
+= yoga mat | exercise mat, stretching, workout mat | in
+Boldfit Yoga Mat
+Amazon Basics Yoga Mat
+Strauss Yoga Mat
+= treadmill | walking machine, run at home, cardio | in
+PowerMax Fitness Treadmill
+Lifelong FitPro Treadmill
+Cult Smartrun Treadmill
+= cricket bat | cricket, kashmir willow, english willow | in
+SG Cricket Bat
+SS Ton Cricket Bat
+MRF Genius Cricket Bat
+= bicycle | cycle, gear cycle, mountain bike | in
+Hero Sprint Bicycle
+Firefox Mountain Bike
+Leader Scout Bicycle
+= helmet | bike helmet, two wheeler safety, scooter | in
+Studds Thunder Helmet
+Vega Crux Helmet
+Steelbird SBA-21 Helmet
+= toys | kids gift, building blocks, children, birthday present | all
+LEGO Classic Creative Bricks
+Hot Wheels Car Set
+Barbie Doll
+Funskool Monopoly
+Rubik's Cube
+= dog food | puppy, pet food, dog kibble | in
+Pedigree Adult Dog Food
+Royal Canin Puppy Food
+Drools Dog Food
+= cat food | kitten, pet food, cat kibble | in
+Whiskas Adult Cat Food
+Me-O Cat Food
+Purepet Cat Food
+= smart speaker | alexa, voice assistant, google home | all
+Amazon Echo Dot
+Google Nest Mini
+= security camera | cctv, watch home, baby monitor, home safety | in
+CP Plus Wi-Fi Camera
+TP-Link Tapo C200 Camera
+Mi 360 Home Security Camera
+= smart bulb | led light, colour light, lamp | in
+Philips Wiz Smart Bulb
+Wipro Smart LED Bulb
+Syska LED Bulb
+= e-reader | read books, ebook, kindle | all
+Amazon Kindle Paperwhite
+Amazon Kindle
+= baby stroller | pram, carry baby, push chair | in
+LuvLap Sunshine Stroller
+R for Rabbit Pocket Stroller
+= milk | doodh, toned milk, full cream | in
+Amul Taaza Toned Milk
+Amul Gold Full Cream Milk
+Nestle A+ Milk
+= butter and cheese | makhan, paneer, sandwich, pizza topping | in
+Amul Butter
+Amul Cheese Slices
+Britannia Cheese Slices
+= biscuits | cookies, tea time snack | in
+Parle-G Biscuits
+Britannia Good Day Cookies
+Sunfeast Dark Fantasy Choco Fills
+Britannia Marie Gold Biscuits
+= t-shirt | tshirt, tee, casual top, clothes | all
+Puma Essentials T-Shirt
+Adidas Essentials T-Shirt
+Levi's Graphic T-Shirt
+Jockey Cotton T-Shirt
+= jeans | denim, pants, trousers | all
+Levi's 511 Slim Fit Jeans
+Levi's 512 Slim Taper Jeans
+Wrangler Slim Fit Jeans
+Pepe Jeans Slim Fit Jeans
+= sandals and slippers | chappal, flip flops, clogs, open footwear | in
+Crocs Classic Clog
+Bata Slippers
+Sparx Sandals
+= wrist watch | analog watch, formal watch, gents watch, ladies watch | all
+Casio Vintage Digital Watch
+Casio G-Shock Watch
+Titan Karishma Watch
+Fossil Grant Watch
+= umbrella and raincoat | rain, monsoon, baarish, stay dry | in
+Citizen Umbrella
+Wildcraft Raincoat
+Zeel Raincoat

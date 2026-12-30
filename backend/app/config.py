@@ -21,4 +21,5 @@ DATABASE_URL = os.getenv("DATABASE_URL", "").replace("postgresql+psycopg://", "p
 UPLOAD_CODE = os.getenv("UPLOAD_CODE", "").strip()      # if set, uploads need this code (examples never do)
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()      # needed to approve corrections
 DAILY_LIMIT = _int("DAILY_LIMIT", 60)                   # model calls a day, to stay inside the free plan
+MEANING_LIMIT = _int("MEANING_LIMIT", 300)             # product searches by meaning a day
 MAX_FILES, MAX_BYTES, MAX_SIDE = 3, 6 * 1024 * 1024, 2600

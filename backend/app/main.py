@@ -5,18 +5,26 @@ import hmac
 import json
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal, Optional
 
-from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, examples, find, gemini, memory, pipeline, trust
+from . import catalog, config, examples, find, gemini, memory, pipeline, trust
 from .models import Pay, Result, Shot, Timing
 
-app = FastAPI(title="PriceProof", version="1.0.0")
+
+@asynccontextmanager
+async def begin(_: FastAPI):
+    catalog.start()
+    yield
+
+
+app = FastAPI(title="PriceProof", version="1.0.0", lifespan=begin)
 STATIC = Path(__file__).parent / "static"
 SCORE = Path(__file__).parent / "score.json"
 _hits: dict[tuple, deque] = defaultdict(deque)
@@ -55,9 +63,14 @@ def health() -> dict:
     return {"status": "ok", "reader": bool(config.GEMINI_API_KEY), "memory": memory.on(), "search": bool(config.SERPAPI_KEY)}
 
 
+def ai_here(request: Request) -> bool:
+    """Is the free AI plan allowed where this visitor is? The country comes from Cloudflare, which sits in front of Render."""
+    return bool(config.GEMINI_API_KEY) and catalog.ai_for(request.headers.get("cf-ipcountry"))
+
+
 @app.get("/api/config")
-def get_config() -> dict:
-    return {"uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "memory": memory.on(),
+def get_config(request: Request) -> dict:
+    return {"ai": ai_here(request) and memory.on(), "uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "memory": memory.on(),
             "model": config.GEMINI_MODEL if config.GEMINI_API_KEY else None, "left": gemini.left(), "max_files": config.MAX_FILES,
             "examples": examples.names(), "search": bool(config.SERPAPI_KEY), "searches_left": find.left(),
             "countries": [{"code": k, "name": v[0]} for k, v in find.COUNTRIES.items()]}
@@ -96,6 +109,13 @@ def read(request: Request, files: Annotated[list[UploadFile], File()], team: Ann
         raise HTTPException(422, str(e))
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
+
+
+@app.get("/api/products", response_model=catalog.Hits)
+def products(request: Request, q: Annotated[str, Query(max_length=120)], country: str = "in", typing: bool = False) -> catalog.Hits:
+    """Our own product search. It uses no shop search. While someone is typing, it uses no AI either."""
+    limit(request, "typing" if typing else "products", 400 if typing else 60)
+    return catalog.search(q, country, ai=ai_here(request), typing=typing)
 
 
 @app.get("/api/find/example", response_model=find.Found)
@@ -260,6 +280,39 @@ def decide(request: Request, cid: int, body: Decision, x_token: Annotated[str, H
     limit(request, "review", 60)
     owner(x_token)
     if not memory.decide(cid, body.approve):
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=3, max_length=100)
+    kind: str = Field(min_length=3, max_length=60)
+    words: str = Field("", max_length=200)
+
+
+@app.get("/api/own")
+def own_products(request: Request, x_token: Annotated[str, Header()] = "") -> list[catalog.Product]:
+    limit(request, "review", 60)
+    owner(x_token)
+    return catalog.own()
+
+
+@app.post("/api/own", status_code=201)
+def add_product(request: Request, body: ProductIn, x_token: Annotated[str, Header()] = "") -> dict:
+    limit(request, "review", 60)
+    owner(x_token)
+    try:
+        catalog.add(body.name, body.kind, body.words)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return {"ok": True}
+
+
+@app.delete("/api/own/{pid}")
+def remove_product(request: Request, pid: int, x_token: Annotated[str, Header()] = "") -> dict:
+    limit(request, "review", 60)
+    owner(x_token)
+    if not catalog.remove(pid):
         raise HTTPException(404, "Not found")
     return {"ok": True}
 

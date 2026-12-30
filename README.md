@@ -29,6 +29,21 @@ UPI, the price was ₹1,65,199.
 
 AI can read such a page, but it can also misread a number, and a wrong price is worse than no price.
 
+## Our own product search
+
+People don't always know a product's name. Google Shopping isn't asked until the product is clear, which also saves the
+small free number of shop searches.
+
+- **By words** ([catalog.py](backend/app/catalog.py)): BM25 written in plain Python, with suggestions while typing and help
+  for slips like "protien powdr". It uses no AI and works for everyone.
+- **By meaning (RAG):** the search and the products are turned into Gemini embeddings and compared in PostgreSQL with
+  pgvector. "White flakes falling from my hair" should find dandruff shampoo.
+- **Both lists are merged** with reciprocal rank fusion. If Gemini or the database is down, the search by words still answers.
+- **The list** is [catalog.txt](backend/app/catalog.txt): about 390 products with everyday words, and no prices. The owner
+  can add more on the owner page.
+- **Where the AI is off:** Google's free plan can't be offered in the EEA, Switzerland and the UK. Visitors from there, or
+  from an unknown country, get the search by words.
+
 ## Finding the cheapest shop
 
 - **Gemini reads the photo** (brand, product, size). Typing the name uses no AI at all.
@@ -142,7 +157,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 101 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 128 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

@@ -13,11 +13,16 @@ export interface Total { shot: number; total: string | null; lines: Line[]; late
 export interface Row { key: string; label: string; totals: Total[]; winner: number | null; saving: string | null; message: string }
 export interface Result { shots: Shot[]; match: { verdict: string; reasons: string[] }; rows: Row[]; reader: string; learned: number }
 export interface Config {
+  ai: boolean
   uploads: boolean; needs_code: boolean; memory: boolean; model: string | null; left: number; max_files: number
   examples: { name: string; title: string; images: string[] }[]
   search: boolean; searches_left: number; countries: { code: string; name: string }[]
 }
 export interface Score { proof?: { screenshots: number; numbers: number; right_place: number; wrong_numbers: number; wrong_caught: number } }
+
+/** From our own product list, before any shop is asked. */
+export interface Hit { name: string; kind: string; by: 'words' | 'meaning' | 'both'; score: number }
+export interface Hits { query: string; size: string; items: Hit[]; direct: boolean; meaning: boolean }
 
 export interface Unit { price: string; per: string }
 export interface Item { title: string; shop: string; price: string; more: boolean; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }

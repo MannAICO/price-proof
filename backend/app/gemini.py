@@ -155,9 +155,10 @@ def parse(text: str, count: int) -> RawReading:
     return reading
 
 
-def embed(texts: list[str], task: str) -> list[list[float]]:
-    spend()
+def embed(texts: list[str], task: str, count: bool = True, timeout: float = 30) -> list[list[float]]:
+    if count:                                   # the product search has a daily number of its own
+        spend()
     m = config.GEMINI_EMBED_MODEL
     body = {"requests": [{"model": f"models/{m}", "content": {"parts": [{"text": t}]}, "taskType": task,
                           "outputDimensionality": 768} for t in texts]}
-    return [e["values"] for e in _post(f"{m}:batchEmbedContents", body, 30)["embeddings"]]
+    return [e["values"] for e in _post(f"{m}:batchEmbedContents", body, timeout)["embeddings"]]
