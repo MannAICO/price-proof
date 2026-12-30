@@ -4,8 +4,10 @@
 
 1. **One photo in, the cheapest shop out.** Add a photo or type a name. PriceProof finds the product and compares the
    shops that sell it, with delivery and the price for 1 kg when pack sizes differ.
-2. **Then the exact price for how you pay.** Add screenshots of two or three shops to see the final price for UPI, each
-   bank card and cash, with **every number marked on your own screenshot**. When it isn't sure, it says so.
+2. **See who is selling.** Well-known shops are marked, and new or unusually cheap ones say "check first".
+
+There is also a separate page, [/offers](https://price-proof-0fdi.onrender.com/offers), that compares **card offers** on
+screenshots of two or three shops and marks **every number on your own screenshot**. When it isn't sure, it says so.
 
 **Live demo:** https://price-proof-0fdi.onrender.com (free plan: the first visit after a quiet spell can take up to a
 minute to wake up). The examples need no sign-in.

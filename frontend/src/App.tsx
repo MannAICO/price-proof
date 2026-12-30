@@ -5,7 +5,8 @@ import Find from './Find'
 
 const pct = (a: number, b: number) => `${(100 * a / b).toFixed(1)}%`
 
-export default function App() {
+/** The main page finds the cheapest shop. /offers is a separate page for comparing card offers on screenshots. */
+export default function App({ offers = false }: { offers?: boolean }) {
   const [cfg, setCfg] = useState<Config | null>(null)
   const [score, setScore] = useState<Score>({})
   const [files, setFiles] = useState<File[]>([])
@@ -52,17 +53,26 @@ export default function App() {
   const p = score.proof
   return (
     <div className="page">
-      <nav><span className="logo"><mark>Price</mark>Proof</span><a href="https://github.com/MannAICO/price-proof">GitHub</a></nav>
+      <nav><a className="logo" href="/"><mark>Price</mark>Proof</a><a href="https://github.com/MannAICO/price-proof">GitHub</a></nav>
+      {!offers ? <>
+        <header className="hero">
+          <h1>Find the <mark>cheapest shop</mark></h1>
+          <p>Type a product or use a photo. We compare the shops for you.</p>
+        </header>
+        {err && <p className="err" role="alert">{err}</p>}
+        {cfg && <Find cfg={cfg} code={code} setCode={setCode} />}
+        <ul className="why">
+          <li><b>Many shops in one list</b>Prices with delivery, cheapest first</li>
+          <li><b>Pick your pack size</b>500 g, 1 kg, 2 kg and more</li>
+          <li><b>See who is selling</b>Well-known shops, and new ones to check first</li>
+        </ul>
+      </> : <>
       <header className="hero">
-        <h1>Find the <mark>cheapest shop</mark></h1>
-        <p>Type a product or use a photo. We compare the shops for you.</p>
+        <h1>Compare <mark>card offers</mark></h1>
+        <p>Card offers show only on the shop's own page. Add a screenshot from each shop to see the final price for UPI, each card and cash.</p>
       </header>
       {err && <p className="err" role="alert">{err}</p>}
-
-      {cfg && <Find cfg={cfg} code={code} setCode={setCode} />}
-
-      <details className="more"><summary>Paying by bank card? Check which shop's offer is best</summary>
-      <p className="soft">Card offers show only on the shop's own page. Add a screenshot from each shop to see the final price for UPI, each card and cash.</p>
+      <div className="more">
       <div className="start">
         <section>
           <h2>Try an example</h2>
@@ -91,14 +101,14 @@ export default function App() {
           </>}
         </section>
       </div>
-
-      </details>
+      </div>
 
       {p && <details className="more"><summary>How accurate is the screenshot check?</summary><section className="score">
         <div><strong>{pct(p.right_place, p.numbers)}</strong><span>of {p.numbers} correct numbers were found in the right place</span></div>
         <div><strong>{pct(p.wrong_caught, p.wrong_numbers)}</strong><span>of {p.wrong_numbers} wrong numbers were caught and not confirmed</span></div>
         <p className="soft">Tested on {p.screenshots} made-up screenshots that weren't used while building it. This tests the proof check, not how well the AI model reads.</p>
       </section></details>}
-      <footer>Portfolio project by Mann Makwana. Not connected to any shop or bank. Offers change often, so check the final price before you pay.{isOwner() && <> <a href="/review">Owner page</a></>}</footer>
+      </>}
+      <footer>Portfolio project by Mann Makwana. Not connected to any shop. Prices change often, so check the final price before you pay.{isOwner() && <> <a href="/review">Owner page</a></>}</footer>
     </div>)
 }
