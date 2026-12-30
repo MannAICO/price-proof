@@ -4,7 +4,8 @@
 
 1. **One photo in, the cheapest shop out.** Add a photo or type a name. PriceProof finds the product and compares the
    shops that sell it, with delivery and the price for 1 kg when pack sizes differ.
-2. **See who is selling.** Well-known shops are marked, and new or unusually cheap ones say "check first".
+2. **Is the discount real?** A shop says 50% off, but how many other shops charge the same today? The app counts them.
+3. **See who is selling.** Well-known shops are marked, and new or unusually cheap ones say "check first".
 
 There is also a separate page, [/offers](https://price-proof-0fdi.onrender.com/offers), that compares **card offers** on
 screenshots of two or three shops and marks **every number on your own screenshot**. When it isn't sure, it says so.
@@ -12,9 +13,9 @@ screenshots of two or three shops and marks **every number on your own screensho
 **Live demo:** https://price-proof-0fdi.onrender.com (free plan: the first visit after a quiet spell can take up to a
 minute to wake up). The examples need no sign-in.
 
-| Find the cheapest shop (made-up example) |
-|---|
-| ![Find](docs/screenshots/find.png) |
+| The main page | A result (made-up example) |
+|---|---|
+| ![Main page](docs/screenshots/home.png) | ![Result](docs/screenshots/find.png) |
 
 | Compare every way of paying |
 |---|
@@ -36,6 +37,9 @@ AI can read such a page, but it can also misread a number, and a wrong price is 
   shop sells 1 kg and another 2 kg.
 - **Pick your pack size.** Each size (500 g, 1 kg, 2 kg...) has its own cheapest shop.
 - **Some prices can't win:** out of stock, used, or less than half the usual price (it may be fake or a different size).
+- **The discount check:** a claimed discount is compared with what at least three other shops charge today for the same size.
+  "Says 50% off, but all 4 other shops charge about the same or less." It uses only today's prices, so it can't show what
+  the shop charged last month ([find.py](backend/app/find.py), `deals`).
 - **The cheapest shop isn't always the best one to trust.** Next to each shop the app shows facts: is it a well-known shop,
   when was its web address registered (from the public register, RDAP), and is its price far below the others? If the
   cheapest shop needs a second look, it also shows the cheapest well-known one. It never says a shop is safe or fake,
@@ -138,7 +142,7 @@ To read your own screenshots, get a key from [Google AI Studio](https://aistudio
 (see [.env.example](.env.example)). For the shop search, add a key from [SerpApi](https://serpapi.com/).
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 84 tests; needs Tesseract
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 92 tests; needs Tesseract
 python eval/make_shots.py final 31 && python eval/score_proof.py final      # the proof score; needs Playwright
 GEMINI_API_KEY=... python eval/score_reader.py eval/final --pairs 10 [--team]
 ```

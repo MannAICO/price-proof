@@ -71,7 +71,34 @@
       "extracted_price": 2249,
       "shipping_extracted": 80,
       "details_and_offers": [],
-      "link": "https://fitbasket.example/"
+      "link": "https://fitbasket.example/",
+      "extracted_original_price": 2999
+     },
+     {
+      "name": "UrbanCart",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2449,
+      "shipping_extracted": 0,
+      "details_and_offers": [],
+      "link": "https://urbancart.example/",
+      "extracted_original_price": 4899
+     },
+     {
+      "name": "PureMart",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2499,
+      "shipping_extracted": 0,
+      "details_and_offers": [],
+      "link": "https://puremart.example/"
+     },
+     {
+      "name": "HealthCorner",
+      "title": "PeakForm Whey Protein Chocolate 1 kg",
+      "extracted_price": 2549,
+      "shipping_extracted": 0,
+      "details_and_offers": [],
+      "link": "https://healthcorner.example/",
+      "extracted_original_price": 3399
      },
      {
       "name": "BudgetBay",

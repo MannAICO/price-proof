@@ -22,7 +22,9 @@ export interface Score { proof?: { screenshots: number; numbers: number; right_p
 export interface Unit { price: string; per: string }
 export interface Item { title: string; shop: string; price: string; more: boolean; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
 export interface Found { query: string; country: string; currency: string; items: Item[]; from_photo: boolean; example: boolean }
-export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean }
+/** A claimed discount next to what the other shops ask today. */
+export interface Deal { others: number; same: number; usual: string; below: number }
+export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean; was: string | null; off: number; deal: Deal | null }
 export interface Option { size: string; stores: Store[]; winner: number | null; message: string }
 export interface Stores { title: string; currency: string; stores: Store[]; winner: number | null; by_unit: boolean; small: number | null; saving: string | null; message: string; options: Option[]; chosen: number | null; more: string[] }
 

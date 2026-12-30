@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, keepCode, money, send, type Config, type Found, type Item, type Option, type Store, type Stores } from './api'
+import Intro from './Intro'
+import PriceLine from './PriceLine'
+
+const IDEAS = ['MuscleBlaze whey protein 1 kg', 'boAt Airdopes 141', 'Tata Tea Gold 1 kg']
 
 const amount = (size: string) => parseFloat(size) * (/ (g|ml)$/.test(size) ? .001 : 1)
 
@@ -11,7 +15,7 @@ const ago = (d: string) => {
 }
 
 /** A photo or a name in, the cheapest shops out. */
-export default function Find({ cfg, code, setCode }: { cfg: Config; code: string; setCode: (v: string) => void }) {
+export default function Find({ cfg, code, setCode, down }: { cfg: Config | null; code: string; setCode: (v: string) => void; down: string }) {
   const [name, setName] = useState('')
   const [country, setCountry] = useState('in')
   const [photo, setPhoto] = useState<File | null>(null)
@@ -24,7 +28,8 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
   const [left, setLeft] = useState(false)
   const [since, setSince] = useState<Record<string, string | null>>({})          // when each shop's web address was registered
   const [size, setSize] = useState<number | null>(null)          // null: all sizes
-  const input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
+  const [hot, setHot] = useState<Store | null>(null)              // the row under the pointer, shown on the price line
+  const input = useRef<HTMLInputElement>(null), box = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!photo) return setThumb('')
@@ -57,6 +62,12 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     const r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country: found!.country, code, query: found!.query, example: found!.example })
     setSize(r.chosen); setStores(r)
   })
+  const demo = () => run('example', async () => {
+    const f = await api<Found>('/api/find/example'), i = f.items[0]
+    const r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, example: true })
+    show(f); setLeft(false); setSize(r.chosen); setStores(r)
+  })
+  const home = () => { setFound(null); setStores(null); setErr(''); setPhoto(null); setName('') }
   const pick = (f?: File) => {
     if (!f) return
     if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setErr('Please choose a PNG, JPG or WebP picture')
@@ -68,8 +79,8 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     <li key={k} className="hit">
       {i.image && <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none' }} />}
       <div><b>{i.title}</b><span>from {money(i.price, found!.currency)} at {i.shop}</span>{i.why && <small>{i.why}</small>}</div>
-      {i.token ? <button className="btn" disabled={!!busy} onClick={() => open(i)}>{busy === i.token ? 'Checking shops…' : 'Find cheapest'}</button>
-        : i.link && <a className="btn" href={i.link} target="_blank" rel="noopener noreferrer">Open shop</a>}
+      {i.token ? <button className="b" disabled={!!busy} onClick={() => open(i)}>{busy === i.token ? 'Checking shops…' : 'Find cheapest'}</button>
+        : i.link && <a className="b" href={i.link} target="_blank" rel="noopener noreferrer">Open shop</a>}
     </li>)
 
   const one = stores && size !== null ? stores.options[size] : null, view = one ?? stores
@@ -98,61 +109,85 @@ export default function Find({ cfg, code, setCode }: { cfg: Config; code: string
     if (d.length) return <em className="tag look">Check first: {d.join(', ')}</em>
     return since[s.site] ? <em className="tag">Web address registered {ago(since[s.site]!)}</em> : null
   }
+  /** Is the claimed discount a lower price than the other shops ask today? */
+  const deal = (s: Store) => {
+    const d = s.deal
+    if (!d) return null
+    const who = `${d.others} other shops${s.size && perUnit ? ' with this size' : ''}`, some = d.same === d.others ? `all ${who}` : `${d.same || 'none'} of ${who}`
+    return d.same * 2 >= d.others ? <p className="deal usual"><b>Says {s.off}% off,</b> but {some} charge about the same or less.</p>
+      : d.below >= 3 ? <p className="deal lower"><b>Says {s.off}% off.</b> It is {d.below}% below the middle price of {who}.</p>
+        : <p className="deal"><b>Says {s.off}% off.</b> {some[0].toUpperCase() + some.slice(1)} charge about the same or less.</p>
+  }
+  const claims = good.filter(s => s.deal), usual = claims.filter(s => s.deal!.same * 2 >= s.deal!.others)
   const known = win && !win.big && !perUnit ? good.find(s => s.big) : null
   const row = (s: Store, k: number) => (
-    <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`}>
-      <div><b>{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
-        {badge(s)}
+    <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`} onMouseEnter={() => setHot(s)} onMouseLeave={() => setHot(null)}>
+      <div><b className="name">{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{delivery(s)}</span>
+        {badge(s)}{deal(s)}
         {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
-      <p><b>{money(s.total, cur)}</b>{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
-      {found!.example ? <i /> : s.token ? <button className="btn" onClick={() => go(s)}>Open shop</button>
-        : <a className="btn" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
+      <p className="cost"><b>{money(s.total, cur)}</b>{s.off >= 5 && s.was && <s>{money(s.was, cur)}</s>}{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
+      {found!.example ? null : s.token ? <button className="b" onClick={() => go(s)}>Open shop</button>
+        : <a className="b" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
     </li>)
+  const active = !!(found || stores || busy === 'find' || busy === 'example')
   return (
-    <section className="find">
-      {cfg.search ? <form onSubmit={e => { e.preventDefault(); look() }}>
-        {photo ? <div className="mine"><img src={thumb} alt="Your photo" /><span>Searching with this photo</span><button type="button" className="link" onClick={() => setPhoto(null)}>Remove</button></div>
-          : <input aria-label="Product name" value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="What do you want to buy?" autoFocus />}
-        {!photo && cfg.uploads && <button type="button" className="btn" onClick={() => input.current?.click()}>Use a photo</button>}
-        <button className="btn main" disabled={!!busy || (!photo && !name.trim())}>{busy === 'find' ? 'Searching…' : 'Find cheapest'}</button>
-        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
-        {photo && cfg.needs_code && <input className="code" type="password" aria-label="Access code" value={code} onChange={e => setCode(e.target.value)} placeholder="Access code for photos" autoComplete="off" />}
-      </form> : <p className="soft">Searching real shops isn't switched on here yet. The example shows how it works.</p>}
-      {photo && <p className="soft">The photo goes to Google's Gemini, which may use it. Don't include people or addresses.</p>}
-      <div className="under">
-        {cfg.search && <label>Shops in <select value={country} onChange={e => setCountry(e.target.value)}>{cfg.countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}
-        <button className="link" disabled={!!busy} onClick={() => run('example', async () => show(await api<Found>('/api/find/example')))}>Show me an example</button>
-      </div>
-      {err && <p className="err" role="alert">{err}</p>}
+    <>
+      <header className={`top ${active ? 'small' : ''}`}><div className="wrap">
+        <nav><button className="brand" onClick={home}><mark>Price</mark>Proof</button><span>{!active && <a href="#checks">What gets checked</a>}<a href="https://github.com/MannAICO/price-proof">GitHub</a></span></nav>
+        {!active && <><h1>Find the cheapest shop before you buy</h1>
+          <p className="sub">Type a product. PriceProof compares many shops, adds delivery and checks whether the discount means anything.</p></>}
+        {cfg?.search !== false ? <form className="search" onSubmit={e => { e.preventDefault(); look() }}>
+          {photo ? <div className="mine"><img src={thumb} alt="Your photo" /><span>Searching with this photo</span><button type="button" className="link" onClick={() => setPhoto(null)}>Remove</button></div>
+            : <input ref={box} aria-label="Product name" value={name} maxLength={120} onChange={e => setName(e.target.value)} placeholder="What do you want to buy?" />}
+          {cfg && <select aria-label="Shops in" value={country} onChange={e => setCountry(e.target.value)}>{cfg.countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select>}
+          {!photo && cfg?.uploads && <button type="button" className="b photo" onClick={() => input.current?.click()}>Use a photo</button>}
+          <button className="b go" disabled={!cfg || !!busy || (!photo && !name.trim())}>{busy === 'find' ? 'Searching…' : 'Find cheapest'}</button>
+          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
+          {photo && cfg?.needs_code && <input className="code" type="password" aria-label="Access code" value={code} onChange={e => setCode(e.target.value)} placeholder="Access code for photos" autoComplete="off" />}
+        </form> : <p className="sub">Searching real shops isn't switched on here yet. The example shows how it works.</p>}
+        {photo && <p className="hint">The photo goes to Google's Gemini, which may use it. Don't include people or addresses.</p>}
+        {!active && !photo && <p className="hint">{cfg?.search && country === 'in' && <>Try {IDEAS.map(x => <button key={x} className="idea" onClick={() => { setName(x); box.current?.focus() }}>{x}</button>)}</>}
+          <button className="link" disabled={!!busy} onClick={demo}>Show me an example</button></p>}
+        {(err || down) && <p className="oops" role="alert">{err || down}</p>}
+      </div></header>
 
-      <div ref={list} aria-live="polite">
-        {stores ? <div className="stores">
+      <main ref={list} aria-live="polite">
+        {busy === 'find' ? <div className="wrap wait" aria-label="Searching the shops"><i /><i /><i /></div>
+        : stores ? <div className="wrap stores">
           <button className="link" onClick={() => setStores(null)}>Choose a different product</button>
-          <h3>{stores.title}</h3>
+          <h2>{stores.title}</h2>
+          {found?.example && <p className="tiny">This is an example with made-up shops and prices.</p>}
           {(stores.options.length > 1 || (stores.options.length === 1 && stores.more.length > 0)) && <div className="sizes" role="group" aria-label="Pack size">
             <button aria-pressed={size === null} onClick={() => { setSize(null); setLeft(false) }}>All sizes</button>
             {stores.options.map((o, k) => <button key={o.size} aria-pressed={size === k} onClick={() => { setSize(k); setLeft(false) }}>{o.size}</button>)}
             {!found?.example && stores.more.length > 0 && <select aria-label="Search for another size" value="" disabled={!!busy} onChange={e => otherSize(e.target.value)}>
               <option value="" disabled>{busy === 'size' ? 'Searching…' : 'Other size'}</option>{stores.more.map(m => <option key={m}>{m}</option>)}</select>}
           </div>}
-          {win && <div className="answer"><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong>
-            <p>{perUnit && win.unit ? <>{money(win.total, cur)} for the {win.size} pack. That is {money(win.unit.price, cur)} for {win.unit.per}.</> : <>You pay {money(win.total, cur)}.</>}</p>
-            {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}
-            {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
-            {known && <p>Cheapest well-known shop: <b>{known.shop}</b>, {money(known.total, cur)}. That is {money(Number(known.total) - Number(win.total), cur)} more.</p>}</div>}
+          {win && <div className="answer"><div className="label"><div><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : 'Cheapest shop'}</span><strong>{win.shop}</strong></div>
+              <div className="big-price">{money(win.total, cur)}{perUnit && win.unit && <small>{win.size} pack, {money(win.unit.price, cur)} for {win.unit.per}</small>}</div></div>
+            {(small || doubts(win).length > 0 || known) && <div className="facts">
+              {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
+              {known && <p>Cheapest well-known shop: <b>{known.shop}</b>, {money(known.total, cur)}. That is {money(Number(known.total) - Number(win.total), cur)} more.</p>}
+              {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}</div>}
           {view!.message && <p className="note">{view!.message}</p>}
+          {(good.length > 2 || claims.length > 0) && <div className="market">
+            <PriceLine stores={good} value={s => Number(perUnit && s.unit ? s.unit.price : s.total)} currency={cur} hot={hot} note={perUnit ? `, for ${good[0]?.unit?.per}` : ''} />
+            {claims.length > 0 && <p className="sum-deals"><b>Discount check:</b> {claims.length} {claims.length === 1 ? 'shop shows' : 'shops show'} a discount. {usual.length === 0 ? `${claims.length === 1 ? 'It is' : 'They are'} cheaper than most other shops.` : usual.length === claims.length ? `${claims.length === 1 ? 'It charges' : 'They charge'} no less than most other shops.` : `${usual.length} of them ${usual.length === 1 ? 'charges' : 'charge'} no less than most other shops.`}</p>}
+          </div>}
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}
-          <p className="soft">Prices come from Google Shopping and can be a little old. Check the shop's page before you pay.</p>
-          <details className="how"><summary>How are shops checked?</summary><p className="soft">“Well-known” means the shop is on this app's own list of big shops. On those sites, check the seller's name too. The age is when the web address was registered, from the public register. An old address doesn't prove a shop is good, and a new one doesn't prove it is bad. This app can't tell you if a shop is safe.</p></details>
-        </div> : found && <>
-          <h3>{found.items.length ? 'Choose your product' : 'Nothing found. Try a shorter name.'}</h3>
-          {found.from_photo && <p className="soft">Your photo was read as “{found.query}”. If that's wrong, change the name above and search again.</p>}
-          {found.example && <p className="soft">This is an example with made-up shops and prices.</p>}
+          <p className="tiny">Prices come from Google Shopping and can be a little old. Check the shop's page before you pay.</p>
+          <details className="how"><summary>How are shops and discounts checked?</summary>
+            <p>“Well-known” means the shop is on this app's own list of big shops. On those sites, check the seller's name too. The age is when the web address was registered, from the public register. An old address doesn't prove a shop is good, and a new one doesn't prove it is bad. This app can't tell you if a shop is safe.</p>
+            <p>A discount is compared with the prices other shops charge today for the same size, without delivery. At least three other shops are needed. It can't show what the shop charged last month.</p></details>
+        </div> : found ? <div className="wrap stores">
+          <h2>{found.items.length ? 'Choose your product' : 'Nothing found. Try a shorter name.'}</h2>
+          {found.from_photo && <p className="tiny">Your photo was read as “{found.query}”. If that's wrong, change the name above and search again.</p>}
+          {found.example && <p className="tiny">This is an example with made-up shops and prices.</p>}
           <ul className="hits">{(others || !fits.length ? [...fits, ...rest] : fits).map(card)}</ul>
           {!others && fits.length > 0 && rest.length > 0 && <button className="link" onClick={() => setOthers(true)}>Show {rest.length} more that may be a different product or size</button>}
-        </>}
-      </div>
-    </section>)
+        </div> : <Intro open={demo} busy={!!busy} />}
+      </main>
+    </>)
 }

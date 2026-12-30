@@ -67,6 +67,14 @@ class Found(BaseModel):
     example: bool = False
 
 
+class Deal(BaseModel):
+    """One shop's discount compared with the other shops. Facts only: today's prices can't show what it cost last month."""
+    others: int                         # other shops with the same pack size
+    same: int                           # how many of them ask about the same or less
+    usual: Decimal                      # the middle price of the others
+    below: int                          # how far this price is under that, in percent. 0 when it isn't
+
+
 class Store(BaseModel):
     shop: str
     title: str
@@ -83,6 +91,9 @@ class Store(BaseModel):
     site: str = ""                      # the shop's web address, when we have it
     big: bool = False                   # on our own list of big shops
     low: bool = False                   # far below what the other shops ask
+    was: Optional[Decimal] = None       # the crossed-out price the shop shows
+    off: int = 0                        # the discount it claims, in percent
+    deal: Optional[Deal] = None         # that claim next to what other shops ask today
 
 
 class Option(BaseModel):
@@ -349,6 +360,9 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
                    size=_show(size), known=bool(own), unit=_unit(total, size), link=safe)
+        was = _money(s.get("extracted_original_price"))
+        if was and price < was <= price * 20:
+            st.was, st.off = was, int((100 * (was - price) / was).quantize(Decimal(1), ROUND_HALF_UP))
         st.site = trust.site_of(link)
         st.big = trust.big(st.shop, st.site)
         if re.search(r"out of stock|sold out|unavailable", notes, re.I):
@@ -407,6 +421,8 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         elif ok[0].delivery is None:
             res.message = "Delivery cost isn't shown for the cheapest shop. Check it before you pay."
     res.options = by_size(out)
+    if not res.options:
+        deals(out)
     kinds = {z[0] for z in map(size_of, (o.size for o in res.options)) if z}
     if len(kinds) == 1:
         res.more = [u for u in USUAL.get(kinds.pop(), []) if not any(_alike(size_of(u), size_of(o.size)) for o in res.options)]
@@ -425,19 +441,39 @@ def mark_low(ok: list[Store], worth) -> None:
         first.low = first.low or worth(first) < worth(second) * Decimal("0.85")
 
 
+def deals(group: list[Store]) -> None:
+    """Is a claimed discount really a lower price? Compare it with at least three other shops that sell the same size."""
+    for s in group:
+        best: dict[str, Decimal] = {}
+        for o in group:
+            if o.counts and o.shop != s.shop:
+                best[o.shop] = min(o.price, best.get(o.shop, o.price))
+        if not s.counts or s.off < 5 or len(best) < 3:
+            continue
+        usual = median(best.values())
+        below = int((100 * (usual - s.price) / usual).quantize(Decimal(1), ROUND_HALF_UP))
+        s.deal = Deal(others=len(best), same=sum(p <= s.price * Decimal("1.05") for p in best.values()), usual=usual, below=max(0, below))
+
+
 def by_size(out: list[Store]) -> list[Option]:
     """The same shops, one group for each pack size. Inside a group, what you pay decides."""
     groups: list[tuple[tuple, list[Store]]] = []
+    pairs: list[tuple[Store, Store]] = []
     for s in out:
         z = size_of(s.size)
         if not z or any("size looks wrong" in w for w in s.warnings):
             continue
-        s = s.model_copy(deep=True)
+        first, s = s, s.model_copy(deep=True)
+        pairs.append((first, s))
         if "A different or unknown size" in s.warnings:                     # inside its own group the size is right
             s.warnings.remove("A different or unknown size")
             s.counts = not any(w.startswith(("Out of", "Not new", "Far cheaper")) for w in s.warnings)
         home = next((g for z2, g in groups if _alike(z, z2)), None)
         home.append(s) if home is not None else groups.append((z, [s]))
+    for _, g in groups:
+        deals(g)
+    for first, copy in pairs:                                               # the list of all sizes shows the same facts
+        first.deal = copy.deal
     return [option(_show(z), g) for z, g in sorted(groups, key=lambda x: (x[0][0], x[0][1]))]
 
 
