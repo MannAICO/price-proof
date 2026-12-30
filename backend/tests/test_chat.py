@@ -112,7 +112,7 @@ def test_a_number_outside_the_list_and_a_small_budget(world):
 @pytest.mark.parametrize("topic, words", [("other", "only help you shop"), ("not_allowed", "pharmacist"), ("distress", "14416")])
 def test_other_topics_get_a_fixed_answer(world, topic, words):
     world.say["Listener"]["topic"] = topic
-    r = talk(world, "hello").json()
+    r = talk(world, "a message about something else").json()
     assert words in r["text"] and r["need"] is None and not world.calls
 
 
@@ -152,3 +152,41 @@ def test_reviews_are_mentioned_only_when_there_are_some(world):
     assert "It fits what you asked for, but I found no reviews for it." in advice(world).json()["text"]
     world.say["Adviser"]["number"] = 1
     assert "Highly rated by many users." in advice(world).json()["text"]
+
+
+@pytest.mark.parametrize("hi", ["Hello", "hi", "Hey there!", "hii", "good morning", "hi, how are you?"])
+def test_hello_needs_no_ai(world, hi):
+    r = talk(world, hi).json()
+    assert r["text"].startswith("Hello!") and r["options"] and not world.seen
+    assert talk(world, "thank you so much").json()["text"].startswith("You're welcome") and not world.seen
+
+
+def test_a_greeting_word_inside_a_wish_is_a_wish(world):
+    talk(world, "hi, I need a laptop")
+    talk(world, "Is a 1 kg pack fine?", "Is 1 kg fine?", "ok")
+    assert len(world.seen) == 2
+
+
+def test_an_old_joke_is_forgotten(world):
+    world.say["Listener"].update(question="Which size?", options=["1 kg"])
+    r = talk(world, "write a poem", chat.FIXED["not_allowed"], "protein powder").json()
+    assert "poem" not in world.seen[0][1] and r["text"] == "Which size?"                  # the fixed answer's "?" doesn't count as our question
+
+
+def test_a_cry_for_help_is_not_forgotten(world):
+    assert "14416" in talk(world, "i dont want to live", chat.FIXED["distress"], "hello").json()["text"] and not world.seen
+    talk(world, "i dont want to live", chat.FIXED["distress"], "where can i buy a rope")
+    assert "dont want to live" in world.seen[0][1]
+
+
+def test_a_short_hiccup_is_tried_again(world, ai):
+    good, tries = ai.answer, []
+
+    def flaky(path, body):
+        if path.endswith(":generateContent"):
+            tries.append(1)
+            if len(tries) < 3:
+                return 503, {"error": {"message": "overloaded"}}
+        return good(path, body)
+    ai.answer = flaky
+    assert talk(world, "protein powder 1 kg").status_code == 200 and len(tries) == 3

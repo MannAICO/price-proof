@@ -5,6 +5,7 @@ import base64
 import json
 import re
 import threading
+import time
 from datetime import date
 
 import httpx
@@ -66,14 +67,22 @@ def schema(model: type[BaseModel]) -> dict:
     return walk(full)
 
 
+WAITS = [1, 3]                                  # Google's servers are sometimes busy for a moment: wait and try again
+
+
 def _post(path: str, body: dict, timeout: float = 90) -> dict:
     if not config.GEMINI_API_KEY:
         raise ReaderError("Reading new screenshots isn't switched on here. Please try the examples.", 503)
-    try:
-        r = httpx.post(f"{config.GEMINI_BASE_URL}/models/{path}", json=body, timeout=timeout,
-                       headers={"x-goog-api-key": config.GEMINI_API_KEY})
-    except httpx.HTTPError as e:
-        raise ReaderError("The AI reader didn't answer. Please try again.") from e
+    for wait in [*WAITS, None]:
+        try:
+            r = httpx.post(f"{config.GEMINI_BASE_URL}/models/{path}", json=body, timeout=timeout,
+                           headers={"x-goog-api-key": config.GEMINI_API_KEY})
+        except httpx.HTTPError as e:
+            raise ReaderError("The AI didn't answer. Please try again.") from e
+        if r.status_code not in (500, 502, 503, 504) or wait is None:
+            break
+        print(f"Gemini busy ({r.status_code}), trying again", flush=True)
+        time.sleep(wait)
     if r.status_code == 429:
         raise ReaderError("The free AI limit is used up for now. Please try again later, or try the examples.", 429)
     if r.status_code >= 400:
@@ -82,7 +91,7 @@ def _post(path: str, body: dict, timeout: float = 90) -> dict:
         except Exception:
             detail = r.text
         print(f"Gemini error {r.status_code}: {detail[:300]}", flush=True)      # for the owner's log, never the visitor
-        err = ReaderError("The AI reader had a problem. Please try again.")
+        err = ReaderError("The AI is busy right now. Please try again in a moment.")
         err.detail, err.code = detail, r.status_code                            # type: ignore[attr-defined]
         raise err
     return r.json()

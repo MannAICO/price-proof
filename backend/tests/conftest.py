@@ -22,6 +22,7 @@ def ai(monkeypatch):
     monkeypatch.setattr(config, "GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(config, "GEMINI_BASE_URL", fake.url)
     gemini._used["n"] = 0
+    monkeypatch.setattr(gemini, "WAITS", [0, 0])
     yield fake
     fake.server.shutdown()
 

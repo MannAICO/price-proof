@@ -87,6 +87,9 @@ FIXED = {
     "distress": "That sounds really hard, and I'm sorry. I'm only a shopping helper, so please talk to someone you trust, or a helpline, right now. "
                 "In India you can call Tele-MANAS on 14416, free, day and night. If you are in danger, call your local emergency number.",
 }
+HELLO = re.compile(r"\W*(?:(?:hi+|hey+|hello+|helo|hlo|namaste|kem cho|good (?:morning|afternoon|evening)|yo|there|bot)\W*)+(?:how are (?:you|u)\W*)?", re.I)
+THANKS = re.compile(r"\W*(?:(?:ok(?:ay)?|thanks?|thank (?:you|u)|thx|bye|great|nice|good|cool|so much)\W*)+", re.I)
+IDEAS = ["Protein powder under ₹3,000", "Earbuds for running", "Gift for a 6 year old"]
 _warm = threading.Lock()
 
 
@@ -129,11 +132,34 @@ def _parse(model, text: str):
         raise ReaderError("I couldn't understand that. Please say it in another way.") from e
 
 
+def fresh(said: list[Said]) -> list[Said]:
+    """Forget what came before a fixed answer, so one joke doesn't confuse the next search. A cry for help is never forgotten."""
+    if any(s.text == FIXED["distress"] for s in said):
+        return said
+    closed = [k for k, s in enumerate(said) if s.who == "helper" and s.text in (FIXED["other"], FIXED["not_allowed"])]
+    return said[closed[-1] + 1:] if closed else said
+
+
+def small_talk(said: list[Said], country: str) -> Optional[Heard]:
+    """Hello and thanks don't need an AI."""
+    text = said[-1].text
+    if any(s.text == FIXED["distress"] for s in said) and (HELLO.fullmatch(text) or THANKS.fullmatch(text)):
+        return Heard(text="I'm glad you're still here. If things feel heavy, please talk to someone you trust. In India, Tele-MANAS is there day and night on 14416.")
+    if HELLO.fullmatch(text):
+        return Heard(text="Hello! What would you like to buy? You can also tell me your budget.", options=IDEAS if country == "in" else IDEAS[1:])
+    if THANKS.fullmatch(text) and not (len(said) > 1 and "?" in said[-2].text):         # "ok" can be the answer to a question
+        return Heard(text="You're welcome! Tell me if you need anything else.")
+    return None
+
+
 def listen(said: list[Said], country: str) -> Heard:
+    if easy := small_talk(said, country):
+        return easy
     from crewai import Task
+    said = fresh(said)
     last = " ".join(s.text for s in said if s.who == "you")[-300:]
     hits = catalog.search(last, country, ai=True).items[:6]                             # RAG: what our own list knows about this
-    asked = any(s.who == "helper" and "?" in s.text for s in said)
+    asked = any(s.who == "helper" and "?" in s.text and not s.text.startswith(("Hello!", "What would you like")) and s.text not in FIXED.values() for s in said)
     listener = _agent("Listener", "Understand what this person wants to buy", Understood,
                       "You are a friendly shop assistant who listens well and never asks more than needed.")
     task = Task(description="Conversation:\n{talk}\n\nProducts from our own list that may fit (only a hint, use them only if they match the wish):\n{hints}\n\n"
@@ -142,7 +168,7 @@ def listen(said: list[Said], country: str) -> Heard:
     out = _team((listener, task), inputs={
         "talk": "\n".join(f"{'Visitor' if s.who == 'you' else 'You'}: {s.text}" for s in said), "place": find.COUNTRIES[country][0], "money": find.COUNTRIES[country][1],
         "hints": "\n".join(f"- {h.name} ({h.kind})" for h in hits) or "none",
-        "ask": "You already asked a question. Do not ask another: set question to null and give your best search words." if asked else
+        "ask": "You already asked a question. Do not ask another: set question to null and give your best search words. If they never said what they want to buy, leave the search empty." if asked else
                "Ask a question only if you can't choose well without it, for example the size, the budget or who it is for."})
     u = _parse(Understood, out[0])
     if u.topic != "shopping":

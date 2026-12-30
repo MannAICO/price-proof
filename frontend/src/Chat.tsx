@@ -20,6 +20,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
+  const [again, setAgain] = useState('')                                  // the message to send once more after a problem
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null)
   const live = cfg.chat
 
@@ -28,14 +29,14 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
   useEffect(() => { document.body.classList.toggle('with-chat', on); return () => document.body.classList.remove('with-chat') }, [on])
   const close = () => { setOn(false); opener.current?.focus() }
 
-  async function say(what: string) {
+  async function say(what: string, before = lines) {
     const t = what.trim().slice(0, 300)
     if (!t || busy) return
-    const talk: Line[] = [...lines, { who: 'you', text: t }]
+    const talk: Line[] = [...before, { who: 'you', text: t }]
     setLines(talk); setText(''); setErr(''); setBusy('Reading your message…')
     try {
       // a finished suggestion starts a new search, so only what came after the last one is sent
-      const from = lines.map(l => !!l.advice).lastIndexOf(true) + 1
+      const from = before.map(l => !!l.advice).lastIndexOf(true) + 1
       const past = talk.slice(from).filter(l => l !== HELLO).slice(-9)
       const last = from ? talk.slice(0, from).filter(l => l.who === 'you').slice(-1) : []
       const heard = await send<{ text: string; options: string[]; need: Need | null }>('/api/chat', { said: [...last, ...past].map(l => ({ who: l.who, text: l.text.slice(0, 400) })), country })
@@ -43,7 +44,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
       setBusy(`${heard.text}…`)
       const advice = await send<Advice>('/api/chat/advice', { need: heard.need, country, code })
       setLines([...talk, { who: 'helper', text: advice.text, advice }])
-    } catch (e: any) { setErr(e.message) }
+    } catch (e: any) { setErr(e.message); setAgain(t) }
     setBusy(''); box.current?.focus()
   }
 
@@ -76,7 +77,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
         <ul className="chat-lines" aria-live="polite">
           {live ? lines.map(line) : <><li className="note-line">The live chat isn't available where you are. This is an example with made-up shops. The search box works everywhere.</li>{SAMPLE.map(line)}</>}
           {busy && <li className="helper"><p className="chat-busy">{busy}</p></li>}
-          {err && <li className="note-line" role="alert">{err}</li>}
+          {err && <li className="note-line" role="alert">{err} <button className="link" onClick={() => say(again, lines.slice(0, -1))}>Try again</button></li>}
           <div ref={end} />
         </ul>
         {live && <form onSubmit={e => { e.preventDefault(); say(text) }}>
