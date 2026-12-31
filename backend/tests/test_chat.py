@@ -209,3 +209,26 @@ def test_which_other_choices():
     assert names("paneer", 0) == ["Fresh Mother Dairy Paneer 500 g", "Heritage Paneer 500 g", "Amul Paneer 500 g"]          # one Amul, no ₹2 price, no missing size
     assert names("amul paneer", 1) == ["Amul Fresh Paneer Block 500 g"]                                                      # Amul was asked for
     assert chat.others(got[:1], got[0][0], chat.Need(search="paneer")) == []
+
+
+def after(c, old, new):
+    return c.post("/api/chat", json={"said": [{"who": "you", "text": old}, {"who": "you", "text": new}]}, headers=IN).json()
+
+
+def test_a_new_product_replaces_the_old_one(world):
+    """A real chat: "milk 500ml" after a paneer search gave paneer again."""
+    world.say["Listener"].update(search="paneer", size="500 ml", budget=None)                  # what the AI said
+    assert after(world, "want to buy paneer 500 gram", "milk 500ml")["need"] | {"wish": ""} == {"search": "milk", "size": "500 ml", "budget": None, "wish": ""}
+    shown = world.seen[-1][1]
+    assert "forget the old one" in shown and "Visitor: milk 500ml" in shown and "Visitor: want to buy paneer" not in shown
+
+
+@pytest.mark.parametrize("new, ai_says", [("a cheaper one", "paneer"), ("amul?", "amul paneer"), ("in 1 kg", "paneer"), ("under 200", "paneer"), ("fresh milk please", "cow milk")])
+def test_a_short_answer_keeps_the_old_product(world, new, ai_says):
+    world.say["Listener"].update(search=ai_says, size=None, budget=None)
+    assert after(world, "want to buy paneer 500 gram", new)["need"]["search"] == ai_says
+
+
+def test_no_old_wish_in_a_first_message(world):
+    talk(world, "milk 500ml")
+    assert "Before this" not in world.seen[-1][1]

@@ -61,6 +61,7 @@ suggests one product ([chat.py](backend/app/chat.py)).
   reason has a number that isn't in the data, or a promise like "definitely", the reason is thrown away.
 - **Other choices.** Up to three more products from other brands, cheapest first. They come from the same search, so they cost nothing.
 - **It suggests, it doesn't sell.** People buy on the shop's own site. It says when a shop isn't well known.
+- **A new wish replaces the old one.** Plain Python checks it: after a paneer search, "milk 500 ml" must search for milk.
 - **It only talks about shopping.** Medicines, weapons and similar things get a fixed answer.
 - "How the AI team chose" shows what each agent did. Nothing from the chat is saved by this app.
 - In the EEA, Switzerland and the UK, visitors see an example chat, because the free AI plan isn't allowed there.
@@ -164,7 +165,7 @@ For the chat, photos and search by meaning, get a key from [Google AI Studio](ht
 the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 181 tests
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 188 tests
 python ../eval/score_search.py                                       # how good the search is
 ```
 

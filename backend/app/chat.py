@@ -154,20 +154,42 @@ def small_talk(said: list[Said], country: str) -> Optional[Heard]:
     return None
 
 
+def earlier(said: list[Said]) -> tuple[str, list[Said]]:
+    """The website puts the last answered wish in front of a new one: two visitor messages in a row. Keep them apart, or milk becomes paneer."""
+    if len(said) > 1 and said[0].who == said[1].who == "you":
+        return said[0].text, said[1:]
+    return "", said
+
+
+_ANY = {"i", "want", "need", "to", "buy", "me", "show", "please", "some", "one", "other", "another", "cheaper", "cheap", "better", "good", "under", "below", "about", "only", "rs", "is", "it",
+        "that", "this", "what", "which", "brand", "size", "pack", "small", "big", "bigger", "smaller", "less", "more", "or", "not", "no", "yes", "any"}
+
+
+def renamed(text: str, search: str, country: str) -> str:
+    """A new message that names a product from our own list, while the AI still searches for the old one: then the message itself is the search."""
+    words = {w for w in find._words(find._SIZE.sub(" ", text)) - find._FILLER - _ANY if len(w) > 2 and not w.isdigit()}
+    if not words or any(w[:4] in search.lower() for w in words):
+        return search
+    known = {w for h in catalog.search(" ".join(sorted(words)), country, typing=True).items for w in find._words(f"{h.name} {h.kind}")}
+    return " ".join(w for w in find._SIZE.sub(" ", text).lower().split() if w.strip("?!.,") in words)[:80] if words & known else search
+
+
 def listen(said: list[Said], country: str) -> Heard:
     if easy := small_talk(said, country):
         return easy
     from crewai import Task
-    said = fresh(said)
+    old, said = earlier(fresh(said))
     last = " ".join(s.text for s in said if s.who == "you")[-300:]
     hits = catalog.search(last, country, ai=True).items[:6]                             # RAG: what our own list knows about this
     asked = any(s.who == "helper" and "?" in s.text and not s.text.startswith(("Hello!", "What would you like")) and s.text not in FIXED.values() for s in said)
     listener = _agent("Listener", "Understand what this person wants to buy", Understood,
                       "You are a friendly shop assistant who listens well and never asks more than needed.")
-    task = Task(description="Conversation:\n{talk}\n\nProducts from our own list that may fit (only a hint, use them only if they match the wish):\n{hints}\n\n"
+    task = Task(description="{old}Conversation:\n{talk}\n\nProducts from our own list that may fit (only a hint, use them only if they match the wish):\n{hints}\n\n"
                             "They shop in {place}; prices are in {money}. {ask}",
                 expected_output="JSON", agent=listener)
     out = _team((listener, task), inputs={
+        "old": f"Before this, they looked for: {old}\nThat is finished. If the new message names a kind of product, forget the old one completely: its product, size, budget and brand. "
+               "Use the old one only when the new message makes no sense alone, like 'a cheaper one', 'in 1 kg' or just a brand name.\n\n" if old else "",
         "talk": "\n".join(f"{'Visitor' if s.who == 'you' else 'You'}: {s.text}" for s in said), "place": find.COUNTRIES[country][0], "money": find.COUNTRIES[country][1],
         "hints": "\n".join(f"- {h.name} ({h.kind})" for h in hits) or "none",
         "ask": "You already asked a question. Do not ask another: set question to null and give your best search words. If they never said what they want to buy, leave the search empty." if asked else
@@ -180,6 +202,8 @@ def listen(said: list[Said], country: str) -> Heard:
     search = " ".join(u.search.split())[:80]
     if len(search) < 2:
         return Heard(text="What would you like to buy? You can also tell me your budget.")
+    if old:
+        search = renamed(said[-1].text, search, country)
     size = find._show(find.size_of(u.size or ""))
     need = Need(search=search, size=size, budget=Decimal(str(round(u.budget, 2))) if u.budget and 0 < u.budget <= 100_000_000 else None, wish=u.wish.strip()[:300])
     return Heard(text="Looking in the shops for " + _wanted(need, find.COUNTRIES[country][1]), need=need)
