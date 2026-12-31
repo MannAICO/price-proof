@@ -13,6 +13,7 @@ import json
 import re
 import threading
 from decimal import Decimal
+from statistics import median
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError
@@ -51,6 +52,7 @@ class Advice(BaseModel):
     found: Optional[find.Found] = None
     stores: Optional[find.Stores] = None
     best: Optional[find.Store] = None   # the shop the answer talks about
+    others: list[find.Item] = []        # a few more to choose from, each from another brand
     names: list[str] = []               # products from our own list, when the shops can't be asked
     team: list[Step] = []
 
@@ -217,6 +219,24 @@ def shelf(data: dict, need: Need) -> tuple[list[tuple[find.Item, str]], bool]:
     return (cheap or sorted(good, key=lambda g: g[0].price))[:10], bool(cheap)
 
 
+def _brand(title: str) -> str:
+    return next((w for w in re.findall(r"[a-z0-9&']+", title.lower()) if w not in {"the", "new", "buy", "fresh", "organic", "original"}), "")
+
+
+def others(choice: list[tuple[find.Item, str]], picked: find.Item, need: Need) -> list[find.Item]:
+    """Up to three more products from the same search, so they cost nothing. One for each brand, or more of the brand that was asked for."""
+    mine, usual = _brand(picked.title), median(i.price for i, _ in choice)
+    asked = mine in re.findall(r"[a-z0-9&']+", need.search.lower())
+    out, had = [], {mine}
+    for i in sorted((i for i, _ in choice), key=lambda i: not i.fits):                       # Google's own order inside each part
+        b = _brand(i.title)
+        if i is picked or i.title == picked.title or i.price < usual / 4 or (need.size and not i.size) or (b != mine if asked else b in had):
+            continue
+        had.add(b)
+        out.append(i)
+    return sorted(out[:3], key=lambda i: i.price)
+
+
 def honest(reason: str, facts: str) -> str:
     """Keep the AI's reason only if every number in it is in the facts, and it promises nothing."""
     reason = " ".join(reason.split())[:240]
@@ -273,14 +293,15 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
     elif not v.ok and n == p.number:
         text = f"I'm not sure about this one, but the closest is {item.title}."
 
+    more = others(choice, item, need)
     try:
         s = find.stores(item.token, item.title, currency, owner, query, country)
     except ReaderError:                                                                         # one search left, not two
-        return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}. I couldn't compare the other shops now.", found=found, team=team)
+        return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}. I couldn't compare the other shops now.", found=found, others=more, team=team)
     view = s.options[s.chosen] if s.chosen is not None else s
     good = [x for x in view.stores if x.counts]
     if not good:
-        return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}.", found=found, team=team)
+        return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}.", found=found, others=more, team=team)
     best = min(good, key=lambda x: (x.total, x.delivery is None, not x.big)) if view is s and s.by_unit else good[view.winner or 0]      # mixed sizes: what they pay today
     if need.size and not best.size:
         text += " The shop doesn't show the pack size, so check it."
@@ -292,4 +313,4 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
         text += f" That price is for {best.city} and can be different where you live."
     if need.budget and inside and best.total > need.budget:
         text += f" That is over your {money(need.budget, currency)}."
-    return Advice(text=text, found=found, stores=s, best=best, team=[*team, Step(who="Shops", did=f"Real prices from {len(good)} {'shop' if len(good) == 1 else 'shops'}, compared by the app's own code")])
+    return Advice(text=text, found=found, stores=s, best=best, others=more, team=[*team, Step(who="Shops", did=f"Real prices from {len(good)} {'shop' if len(good) == 1 else 'shops'}, compared by the app's own code")])

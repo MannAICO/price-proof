@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { money, send, type Config, type Found, type Store, type Stores } from './api'
+import { money, send, type Config, type Found, type Item, type Store, type Stores } from './api'
 
 interface Need { search: string; size: string; budget: string | null; wish: string }
-interface Advice { text: string; found: Found | null; stores: Stores | null; best: Store | null; names: string[]; team: { who: string; did: string }[] }
+interface Advice { text: string; found: Found | null; stores: Stores | null; best: Store | null; others: Item[]; names: string[]; team: { who: string; did: string }[] }
 interface Line { who: 'you' | 'helper'; text: string; options?: string[]; advice?: Advice }
 
-const HELLO: Line = { who: 'helper', text: 'Hi! Tell me what you need and your budget. I look in real shops and suggest one product.', options: ['Protein powder under ₹3,000', 'Earbuds for running', 'Gift for a 6 year old'] }
+const HELLO: Line = { who: 'helper', text: 'Hi! Tell me what you need and your budget. I look in real shops and suggest one product, with a few other choices.', options: ['Protein powder under ₹3,000', 'Earbuds for running', 'Gift for a 6 year old'] }
 /** Shown where Google's free plan doesn't allow the live chat. Made-up shops, like the example search. */
 const SAMPLE: Line[] = [
   { who: 'you', text: 'I want a protein powder under ₹3,000. I am a beginner.' },
@@ -20,6 +20,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
   const [text, setText] = useState('')
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
+  const [ask, setAsk] = useState('')                                      // the other choice whose shops are being asked
   const [again, setAgain] = useState('')                                  // the message to send once more after a problem
   const end = useRef<HTMLDivElement>(null), box = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null)
   const live = cfg.chat
@@ -48,6 +49,19 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
     setBusy(''); box.current?.focus()
   }
 
+  /** One of the other choices: ask its shops and show them on the page. */
+  const compare = async (a: Advice, i: Item) => {
+    setAsk(i.token); setErr(''); setAgain('')
+    try {
+      const f = a.found!, r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country: f.country, code, query: f.query })
+      show(f, r); if (innerWidth < 1100) close()
+    } catch (e: any) { setErr(e.message) }
+    setAsk('')
+  }
+  const more = (a: Advice) => <div className="chat-more"><h3>Other choices</h3>
+    <ul>{a.others.map(i => <li key={i.token}><span>{i.title}<small>from {money(i.price, a.found!.currency)} at {i.shop}</small></span>
+      <button className="b" disabled={!!ask || !!busy} aria-label={`Compare shops for ${i.title}`} onClick={() => compare(a, i)}>{ask === i.token ? 'Checking…' : 'Compare'}</button></li>)}</ul></div>
+
   const card = (a: Advice) => {
     const s = a.stores, view = s && (s.chosen !== null ? s.options[s.chosen] : s), good = view?.stores.filter(x => x.counts) ?? [], best = a.best
     if (!s || !best || !a.found) return a.names.length > 0 ? <ul className="chat-names">{a.names.map(n => <li key={n}>{n}</li>)}</ul> : null
@@ -65,6 +79,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
     <li key={k} className={l.who}>
       <p>{l.text}</p>
       {l.advice && card(l.advice)}
+      {l.advice?.found && l.advice.others.length > 0 && more(l.advice)}
       {l.advice && l.advice.team.length > 1 && <details><summary>How the AI team chose</summary><ol>{l.advice.team.map((t, i) => <li key={i}><b>{t.who}.</b> {t.did}</li>)}</ol></details>}
       {live && !busy && k === lines.length - 1 && l.options && l.options.length > 0 && <div className="chat-chips">{l.options.map(o => <button key={o} onClick={() => say(o)}>{o}</button>)}</div>}
     </li>)
@@ -77,7 +92,7 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
         <ul className="chat-lines" aria-live="polite">
           {live ? lines.map(line) : <><li className="note-line">The live chat isn't available where you are. This is an example with made-up shops. The search box works everywhere.</li>{SAMPLE.map(line)}</>}
           {busy && <li className="helper"><p className="chat-busy">{busy}</p></li>}
-          {err && <li className="note-line" role="alert">{err} <button className="link" onClick={() => say(again, lines.slice(0, -1))}>Try again</button></li>}
+          {err && <li className="note-line" role="alert">{err} {again && <button className="link" onClick={() => say(again, lines.slice(0, -1))}>Try again</button>}</li>}
           <div ref={end} />
         </ul>
         {live && <form onSubmit={e => { e.preventDefault(); say(text) }}>

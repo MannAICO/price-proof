@@ -190,3 +190,22 @@ def test_a_short_hiccup_is_tried_again(world, ai):
         return good(path, body)
     ai.answer = flaky
     assert talk(world, "protein powder 1 kg").status_code == 200 and len(tries) == 3
+
+
+def test_other_choices_are_other_brands_and_cost_no_search(world):
+    r = advice(world, budget=None).json()
+    assert [(i["title"], i["price"]) for i in r["others"]] == [("Zed Whey Protein Powder 1 kg", "2100.00"), ("Lux Whey Protein Powder 1 kg", "5200.00")]       # the cheaper one first
+    assert len(world.calls) == 2
+
+
+def rows(*what):
+    return [(find.Item(title=t, shop="S", price=Decimal(p), size=s, token="tok1"), "") for t, p, s in what]
+
+
+def test_which_other_choices():
+    got = rows(("Godrej Paneer 500 g", 270, "500 g"), ("Amul Paneer 500 g", 255, "500 g"), ("Amul Fresh Paneer Block 500 g", 260, "500 g"), ("Fresh Mother Dairy Paneer 500 g", 230, "500 g"),
+               ("Oddshop Paneer 500 g", 2, "500 g"), ("Milky Mist Paneer", 120, ""), ("Heritage Paneer 500 g", 240, "500 g"), ("Gowardhan Paneer 500 g", 300, "500 g"))
+    names = lambda search, k: [i.title for i in chat.others(got, got[k][0], chat.Need(search=search, size="500 g"))]
+    assert names("paneer", 0) == ["Fresh Mother Dairy Paneer 500 g", "Heritage Paneer 500 g", "Amul Paneer 500 g"]          # one Amul, no ₹2 price, no missing size
+    assert names("amul paneer", 1) == ["Amul Fresh Paneer Block 500 g"]                                                      # Amul was asked for
+    assert chat.others(got[:1], got[0][0], chat.Need(search="paneer")) == []
