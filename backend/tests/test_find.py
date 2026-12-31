@@ -251,3 +251,15 @@ def test_the_product_that_is_clearly_meant(query, titles, picked):
     got = results(query, *titles)
     k = find.clear(query, got)
     assert (None if k is None else got[k].title) == picked
+
+
+def test_shops_for_businesses_never_win():
+    """A real search: Hyperpure, a supplier for restaurants, had the lowest paneer price."""
+    raw = [dict(title="Amul Paneer 500 g", source=s, extracted_price=p) for s, p in (("Hyperpure", 178), ("Zepto", 255), ("IndiaMART", 90))]
+    assert [(i.shop, i.price) for i in find.items({"shopping_results": raw}, "paneer 500 g")] == [("Zepto", 255)]
+    stores = [dict(name=n, title="Amul Paneer 500 g", extracted_price=p, shipping_extracted=0, link=l) for n, p, l in
+              (("Hyperpure", 178, "https://www.hyperpure.com/x"), ("Zepto", 255, "https://www.zepto.com/x"), ("BigBasket", 265, "https://www.bigbasket.com/x"))]
+    s = find.compare({"product_results": {"title": "Amul Paneer 500 g", "stores": stores}}, "Amul Paneer 500 g", "INR", "paneer 500 g")
+    assert s.stores[s.winner].shop == "Zepto" and not s.stores[-1].counts and s.stores[-1].warnings == ["Sells mainly to businesses"]
+    for o in s.options:
+        assert [x.shop for x in o.stores if x.counts] == ["Zepto", "BigBasket"]

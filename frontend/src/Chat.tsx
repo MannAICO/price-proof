@@ -60,7 +60,8 @@ export default function Chat({ cfg, country, code, show }: { cfg: Config; countr
   }
   const more = (a: Advice) => <div className="chat-more"><h3>Other choices</h3>
     <ul>{a.others.map(i => <li key={i.token}><span>{i.title}<small>from {money(i.price, a.found!.currency)} at {i.shop}</small></span>
-      <button className="b" disabled={!!ask || !!busy} aria-label={`Compare shops for ${i.title}`} onClick={() => compare(a, i)}>{ask === i.token ? 'Checking…' : 'Compare'}</button></li>)}</ul></div>
+      <button className="b" disabled={!!ask || !!busy} aria-label={`Compare shops for ${i.title}`} onClick={() => compare(a, i)}>{ask === i.token ? 'Checking…' : 'Compare'}</button></li>)}</ul>
+    <p>Want another brand? Type its name with the product, like “Mother Dairy paneer”.</p></div>
 
   const card = (a: Advice) => {
     const s = a.stores, view = s && (s.chosen !== null ? s.options[s.chosen] : s), good = view?.stores.filter(x => x.counts) ?? [], best = a.best

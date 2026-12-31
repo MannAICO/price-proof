@@ -353,6 +353,9 @@ def _money(v) -> Decimal | None:
 _COMBO = re.compile(r"\bcombo\b|\b(?:twin|multi|value)[- ]?pack\b|\b(?:pack|set) of (?:[2-9]|\d\d)\b", re.I)
 
 
+_TRADE = re.compile(r"\b(hyperpure|udaan|jumbotail|indiamart|tradeindia)\b", re.I)      # for restaurants and shopkeepers: other people often can't order
+
+
 def _same(title: str) -> str:
     """Two results with this same key are one product. Very short names, like 'Paneer 200 g', say too little,
     and a combo doesn't say if it holds two packs or three."""
@@ -401,7 +404,7 @@ def items(data: dict, query: str) -> list[Item]:
     out, had = [], set()
     for r in (data.get("shopping_results") or [])[:60]:
         price, title = _money(r.get("extracted_price")), str(r.get("title") or "").strip()[:200]
-        if not price or not title or (title, r.get("source"), price) in had:
+        if not price or not title or (title, r.get("source"), price) in had or _TRADE.search(str(r.get("source") or "")):
             continue
         had.add((title, r.get("source"), price))
         size, why = size_of(title), fit(query, title)
@@ -460,6 +463,8 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             st.warnings.append("Out of stock"); st.counts = False
         if m := _USED.search(f"{name} {notes}"):
             st.warnings.append(f"Not new: {m[0].lower()}"); st.counts = False
+        if _TRADE.search(f"{st.shop} {st.site}"):
+            st.warnings.append("Sells mainly to businesses"); st.counts = False
         if ship is None:
             st.warnings.append("Delivery cost not shown")
         if not any((o.shop, o.total, o.size, o.delivery, o.warnings) == (st.shop, st.total, st.size, st.delivery, st.warnings) for o in out):
@@ -567,7 +572,7 @@ def by_size(out: list[Store]) -> list[Option]:
         pairs.append((first, s))
         if "A different or unknown size" in s.warnings:                     # inside its own group the size is right
             s.warnings.remove("A different or unknown size")
-            s.counts = not any(w.startswith(("Out of", "Not new", "Far cheaper")) for w in s.warnings)
+            s.counts = not any(w.startswith(("Out of", "Not new", "Far cheaper", "Sells mainly")) for w in s.warnings)
         home = next((g for z2, g in groups if _alike(z, z2)), None)
         home.append(s) if home is not None else groups.append((z, [s]))
     for _, g in groups:
