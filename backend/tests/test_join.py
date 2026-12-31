@@ -19,6 +19,12 @@ def test_the_same_product_once_and_combos_last():
     assert (got[0].shop, got[0].shops, got[0].top, got[0].token) == ("JioMart Grocery", 2, 150, "tok3") and got[1].why == "A combo of several packs"
 
 
+def test_single_packs_come_first_even_when_the_photo_shows_no_size():
+    got = find.items(rows(*ROWS), "Heritage NOURISH+ HIGH PROTEIN PANEER")
+    assert [i.price for i in got] == [95, 384, 256] and all(i.fits for i in got)
+    assert find.items(rows(*ROWS), "Heritage Nourish High Protein Paneer Combo")[0].price == 384
+
+
 def test_a_combo_is_fine_when_asked_or_when_no_size_was_said():
     assert all(i.fits for i in find.items(rows(("Logitech Wireless Keyboard Mouse Combo", "A", 1500)), "logitech wireless keyboard mouse"))
     assert all(i.fits for i in find.items(rows(*ROWS[:1]), "heritage nourish high protein paneer combo"))

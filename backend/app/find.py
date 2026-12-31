@@ -378,8 +378,8 @@ def items(data: dict, query: str) -> list[Item]:
         out.append(Item(title=title, shop=str(r.get("source") or "Unknown shop")[:60], price=price, more=bool(r.get("multiple_sources")),
                         size=_show(size), unit=_unit(price, size), image=_link(r.get("thumbnail")), link=_link(r.get("product_link")),
                         token=str(r.get("immersive_product_page_token") or ""), fits=not why, why=why))
-    asked = bool(size_of(query))
-    return sorted(join(out), key=lambda i: (not i.fits, asked and not i.size))[:24]        # Google's own order inside each part
+    asked, single = bool(size_of(query)), not _COMBO.search(query)
+    return sorted(join(out), key=lambda i: (not i.fits, single and bool(_COMBO.search(i.title)), asked and not i.size))[:24]        # Google's own order inside each part
 
 
 def _search(query: str, country: str) -> dict:

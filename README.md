@@ -156,7 +156,7 @@ For the chat, photos and search by meaning, get a key from [Google AI Studio](ht
 the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 157 tests
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 158 tests
 python ../eval/score_search.py                                       # how good the search is
 ```
 
