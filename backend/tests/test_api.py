@@ -34,7 +34,7 @@ def test_it_starts_without_any_key(client):
 
 
 def test_a_photo_is_read_and_no_shop_is_asked(client, ai, shops):
-    ai.reply = {"seen": True, "name": "MuscleBlaze Biozyme Whey", "name_box": [100, 200, 200, 800], "variant": "Chocolate", "size": "1 kg", "size_box": [700, 100, 760, 300],
+    ai.reply = {"seen": True, "name": "MuscleBlaze Biozyme Whey", "name_boxes": [[100, 200, 200, 800]], "variant": "Chocolate", "size": "1 kg", "size_box": [700, 100, 760, 300],
                 "mrp": 3499, "mrp_text": "MRP ₹3,499.00 (incl. of all taxes)", "mrp_box": [800, 100, 850, 500], "tag": 2999, "tag_text": "Our price 2999", "tag_box": [900, 0, 990, 400]}
     r = send(client, photo(kind="JPEG"))
     assert r.status_code == 200 and not shops
@@ -57,7 +57,7 @@ def test_a_price_must_be_in_the_words_that_were_read(client, ai, value, words, k
 
 @pytest.mark.parametrize("box", [None, [1, 2, 3], [500, 100, 400, 200], [0, 0, 1000, 1000], [0, 0, 2000, 100], [10, 10, 11, 500]])
 def test_a_box_that_makes_no_sense_is_not_drawn(client, ai, box):
-    ai.reply = {"seen": True, "name": "Soap", "name_box": box}
+    ai.reply = {"seen": True, "name": "Soap", "name_boxes": [box] if box else []}
     r = send(client, photo())
     assert r.status_code == 200 and r.json()["marks"] == {}
 
@@ -94,3 +94,10 @@ def test_gemini_errors_are_plain_and_leak_nothing(client, ai, shops):
 def test_the_old_card_page_is_gone(client):
     for path in ("/api/read", "/api/price", "/api/corrections", "/api/examples/phone-india", "/api/review", "/api/score"):
         assert client.get(path).status_code in (404, 405) and client.post(path, json={}).status_code in (404, 405)
+
+
+def test_a_name_on_four_lines_gets_one_box_around_all_of_them(client, ai):
+    """A real paneer packet: logo, NOURISH+, HIGH PROTEIN, PANEER. The box used to cut through the words."""
+    ai.reply = {"seen": True, "name": "Heritage NOURISH+ HIGH PROTEIN PANEER",
+                "name_boxes": [[165, 415, 255, 615], [255, 325, 330, 700], [385, 250, 425, 515], [430, 250, 487, 515], [0, 0, 1000, 1000], [5, 5]]}
+    assert send(client, photo()).json()["marks"]["name"] == {"left": 25, "top": 16.5, "width": 45, "height": 32.2}

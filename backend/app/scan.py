@@ -22,7 +22,9 @@ class Seen(Raw):
     """What Gemini sees on the photo."""
     seen: bool = Field(description="true only if one product can be recognised")
     name: str = Field("", description="Brand, product and model as printed, for example 'MuscleBlaze Biozyme Performance Whey'")
-    name_box: Optional[list[float]] = Field(None, description=BOX)
+    name_boxes: list[list[float]] = Field([], description="One box for each printed line of that name, so a name on four lines has four boxes: the brand logo, "
+                                          "the product line, and so on. Each box goes tightly around the whole line, from its first letter to its last, "
+                                          "as [ymin, xmin, ymax, xmax], scaled 0-1000")
     variant: Optional[str] = Field(None, description="Flavour or colour if printed or clearly visible")
     size: Optional[str] = Field(None, description="Weight, volume, storage or size if printed, for example '1 kg'")
     size_box: Optional[list[float]] = Field(None, description=BOX)
@@ -60,6 +62,12 @@ def mark(box: Optional[list[float]]) -> Optional[Mark]:
     return Mark(left=left / 10, top=top / 10, width=(right - left) / 10, height=(bottom - top) / 10)
 
 
+def around(boxes: list[list[float]]) -> Optional[Mark]:
+    """One box around all the lines of a name. Asked for one box, the AI marks from the first line's start to the last line's end."""
+    good = [b for b in boxes[:8] if mark(b)]
+    return mark([min(b[0] for b in good), min(b[1] for b in good), max(b[2] for b in good), max(b[3] for b in good)]) if good else None
+
+
 def price(value: Optional[float], text: str) -> Optional[Decimal]:
     """Keep a price only if the same number is in the words the AI says it read."""
     if not value or not 0 < value < 100_000_000:
@@ -85,7 +93,7 @@ def read(photo: bytes) -> Scan:
     out = Scan(name=name[:100], size=" ".join((t.size or "").split())[:20], mrp=price(t.mrp, t.mrp_text), tag=price(t.tag, t.tag_text))
     if out.tag and out.tag == out.mrp and t.tag_box == t.mrp_box:              # one number, read twice
         out.tag = None
-    for key, there, box in (("name", True, t.name_box), ("size", out.size, t.size_box), ("mrp", out.mrp, t.mrp_box), ("tag", out.tag, t.tag_box)):
-        if there and (m := mark(box)):
+    for key, there, m in (("name", True, around(t.name_boxes)), ("size", out.size, mark(t.size_box)), ("mrp", out.mrp, mark(t.mrp_box)), ("tag", out.tag, mark(t.tag_box))):
+        if there and m:
             out.marks[key] = m
     return out
