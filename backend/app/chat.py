@@ -73,7 +73,7 @@ class Understood(Raw):
 
 class Pick(Raw):
     number: int = Field(description="The number of the chosen product in the list")
-    reason: str = Field(description="One sentence, at most 25 words, about why it fits this person. Only facts from the list. No price, no shop name")
+    reason: str = Field(description="One sentence, at most 25 words, about why it fits this person. Only facts from the list, with numbers as digits, like 4.8. No price, no shop name")
 
 
 class Verdict(Raw):
@@ -261,11 +261,15 @@ def others(choice: list[tuple[find.Item, str]], picked: find.Item, need: Need) -
     return sorted(out[:3], key=lambda i: i.price)
 
 
+_SPELLED = re.compile(r"\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|lakhs?|crores?)\b|"
+                      r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\w+teen|eleven|twelve)[\w\s-]{0,12}\b(?:stars?|reviews?|ratings?|out of|point)\b", re.I)
+
+
 def honest(reason: str, facts: str) -> str:
     """Keep the AI's reason only if every number in it is in the facts, and it promises nothing."""
     reason = " ".join(reason.split())[:240]
     known = set(re.findall(r"\d+(?:\.\d+)?", facts.replace(",", "")))
-    if set(re.findall(r"\d+(?:\.\d+)?", reason.replace(",", ""))) - known or re.search(r"[₹$£€]|\brs\b|definitely|guarante|\bsafe\b|\bgenuine\b|cheapest", reason, re.I):
+    if _SPELLED.search(reason) or set(re.findall(r"\d+(?:\.\d+)?", reason.replace(",", ""))) - known or re.search(r"[₹$£€]|\brs\b|definitely|guarante|\bsafe\b|\bgenuine\b|cheapest", reason, re.I):
         return "It fits what you asked for."
     if "no reviews shown" in facts and re.search(r"\brat(?:ed|ing)|review|popular|loved|best.?sell|users|buyers", reason, re.I):
         return "It fits what you asked for, but I found no reviews for it."
@@ -275,7 +279,7 @@ def honest(reason: str, facts: str) -> str:
 def advise(need: Need, country: str, owner: bool) -> Advice:
     from crewai import Task
     currency = find.COUNTRIES[country][1]
-    query = f"{need.search} {need.size}".strip()
+    query = need.search if find.size_of(need.search) else f"{need.search} {need.size}".strip()                 # not "air fryer 5L 5 litres"
     try:
         data = find._call(find._search(query, country), owner)
     except ReaderError as e:

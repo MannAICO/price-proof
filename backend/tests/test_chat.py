@@ -96,7 +96,8 @@ def test_the_judge_can_change_the_choice(world):
     assert advice(world).json()["text"].startswith("I suggest Zed Whey Protein Powder 1 kg. It suits a beginner better.")
 
 
-@pytest.mark.parametrize("reason", ["Only ₹999 today", "It has 9999 happy buyers", "Definitely buy this", "The shop is safe", "It is the cheapest"])
+@pytest.mark.parametrize("reason", ["Only ₹999 today", "It has 9999 happy buyers", "Definitely buy this", "The shop is safe", "It is the cheapest",
+                                    "It has forty-eight out of five stars from twenty-seven reviews", "Rated four point four", "Thousands of buyers"])
 def test_made_up_numbers_and_promises_are_dropped(world, reason):
     world.say["Adviser"]["reason"] = reason
     t = advice(world).json()["text"]
@@ -274,3 +275,13 @@ def test_a_cheap_shop_that_only_hides_the_size_is_used(dear):
     dear.real["tokA"] += [("Hyphen", 450, "Hyphen Sunscreen")]
     r = sun(dear)
     assert "Hyphen has it for ₹450 with free delivery." in r["text"] and "doesn't show the pack size" in r["text"] and len(dear.engines) == 2
+
+
+def test_a_size_is_not_searched_twice(world):
+    r = advice(world, search="whey protein powder 1kg", size="1 kg").json()
+    assert r["found"]["query"] == "whey protein powder 1kg" and world.calls[0]["q"] == "whey protein powder 1kg"
+
+
+def test_ordinary_words_stay():
+    for fine in ("It is a good choice for one person.", "It fits two people and is easy to clean."):
+        assert chat.honest(fine, "x") == fine
