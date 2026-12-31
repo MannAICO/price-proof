@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import catalog, chat, config, db, find, gemini, trust
+from . import catalog, chat, config, db, find, gemini, scan, trust
 from . import photo as pictures
 
 
@@ -95,28 +95,39 @@ def find_example() -> find.Found:
     return find.example()
 
 
+@app.post("/api/photo", response_model=scan.Scan)
+def read_photo(request: Request, photo: Annotated[UploadFile, File()], code: Annotated[str, Form(max_length=100)] = "") -> scan.Scan:
+    """What is on the photo, and where. No shop is asked yet, so a wrong reading can be corrected first.
+    It needs the code, because Google's free plan can't be offered to every visitor."""
+    need_code(request, code)
+    limit(request, "photo", 15)
+    try:
+        return scan.read(pictures.as_png(photo.file.read(config.MAX_BYTES + 1)))
+    except pictures.BadImage as e:
+        raise HTTPException(422, str(e))
+    except gemini.ReaderError as e:
+        raise HTTPException(e.status, str(e))
+
+
+class FindIn(BaseModel):
+    name: str = Field(max_length=120)
+    country: str = "in"
+    code: str = Field("", max_length=100)
+
+
 @app.post("/api/find", response_model=find.Found)
-def find_product(request: Request, name: Annotated[str, Form(max_length=120)] = "", country: Annotated[str, Form()] = "in",
-                 code: Annotated[str, Form()] = "", photo: Annotated[Optional[UploadFile], File()] = None) -> find.Found:
-    """A photo or a name in, matching products out. Typing a name is open to everyone, up to a small daily number.
-    A photo needs the code, because Google's free plan can't be offered to every visitor."""
-    if photo is not None and not name.strip():
-        need_code(request, code)
-    owner_here = has_code(code)
-    if country not in find.COUNTRIES:
+def find_product(request: Request, body: FindIn) -> find.Found:
+    """A name in, matching products out. Open to everyone, up to a small daily number."""
+    if body.country not in find.COUNTRIES:
         raise HTTPException(422, "Please choose a country from the list")
-    name = " ".join(name.split())
-    if not name and photo is None:
-        raise HTTPException(422, "Add a photo or type the product name")
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(422, "Type the product name")
     limit(request, "find", 15)
     try:
         if not config.SERPAPI_KEY:
             raise gemini.ReaderError("Searching shops isn't switched on here. Please try the example.", 503)
-        if not name:
-            return find.search(find.see(pictures.as_png(photo.file.read(config.MAX_BYTES + 1))), country, True)        # type: ignore[union-attr]
-        return find.search(name, country, owner=owner_here)
-    except pictures.BadImage as e:
-        raise HTTPException(422, str(e))
+        return find.search(name, body.country, owner=has_code(body.code))
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
 

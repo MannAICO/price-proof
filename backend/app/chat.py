@@ -17,7 +17,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, ValidationError
 
-from . import catalog, crew, find, gemini
+from . import catalog, crew, find
 from .gemini import ReaderError
 from .models import Raw
 

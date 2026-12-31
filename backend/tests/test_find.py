@@ -103,40 +103,31 @@ def serp(monkeypatch):
 
 def test_typed_name_needs_no_ai_and_same_search_is_free(client, serp):
     for _ in range(2):
-        r = client.post("/api/find", data={"name": "muscleblaze whey 1kg"})
+        r = client.post("/api/find", json={"name": "muscleblaze whey 1kg"})
         assert r.status_code == 200 and [i["shop"] for i in r.json()["items"]] == ["Amazon.in"]
     assert len(serp.seen) == 1 and serp.seen[0]["gl"] == "in" and serp.seen[0]["engine"] == "google_shopping"
 
 
-def test_photo_is_read_then_searched(client, serp, ai):
-    ai.reply = {"seen": True, "name": "MuscleBlaze Whey", "size": "1 kg", "variant": "Chocolate"}
-    b = io.BytesIO(); Image.new("RGB", (400, 400), "white").save(b, "PNG")
-    r = client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")})
-    assert r.status_code == 200 and r.json()["from_photo"] and serp.seen[0]["q"] == "MuscleBlaze Whey Chocolate 1 kg"
-    ai.reply = {"seen": False, "name": ""}
-    assert client.post("/api/find", files={"photo": ("p.png", b.getvalue(), "image/png")}).status_code == 422
-
-
 def test_key_never_leaks_and_limits_hold(client, serp, monkeypatch, capsys):
     serp.status_code, serp.data = 401, {"error": "Invalid API key: secret-serp-key"}
-    r = client.post("/api/find", data={"name": "whey one"})
+    r = client.post("/api/find", json={"name": "whey one"})
     assert r.status_code == 502 and "secret" not in r.text + capsys.readouterr().out
     serp.data = httpx.ConnectError("https://serpapi.com/?api_key=secret-serp-key")
-    r = client.post("/api/find", data={"name": "whey two"})
+    r = client.post("/api/find", json={"name": "whey two"})
     assert r.status_code == 502 and "secret" not in r.text + capsys.readouterr().out
     monkeypatch.setattr(config, "SEARCH_LIMIT", 2)
-    assert client.post("/api/find", data={"name": "whey three"}).status_code == 429
+    assert client.post("/api/find", json={"name": "whey three"}).status_code == 429
 
 
 def test_nothing_found_is_not_an_error(client, serp):
     serp.data = {"error": "Google hasn't returned any results for this query."}
-    r = client.post("/api/find", data={"name": "zzzz"})
+    r = client.post("/api/find", json={"name": "zzzz"})
     assert r.status_code == 200 and r.json()["items"] == []
 
 
 def test_code_is_needed_and_example_is_open(client, serp, monkeypatch):
     monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
-    assert client.post("/api/find", files={"photo": ("p.png", b"x", "image/png")}).status_code == 403
+    assert client.post("/api/photo", files={"photo": ("p.png", b"x", "image/png")}).status_code == 403
     assert not serp.seen
     monkeypatch.setattr(config, "SERPAPI_KEY", "")
     e = client.get("/api/find/example").json()
@@ -145,15 +136,15 @@ def test_code_is_needed_and_example_is_open(client, serp, monkeypatch):
     assert s["stores"][s["winner"]]["size"] == "4 kg" and s["by_unit"]
     o = s["options"][s["chosen"]]
     assert o["size"] == "1 kg" and o["stores"][o["winner"]]["shop"] == "FitBasket"
-    assert client.post("/api/find", data={"name": "whey", "code": "open-sesame"}).status_code == 503
+    assert client.post("/api/find", json={"name": "whey", "code": "open-sesame"}).status_code == 503
 
 
 def test_visitors_can_type_without_a_code_but_only_a_few_times(client, serp, monkeypatch):
     monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
     monkeypatch.setattr(config, "PUBLIC_SEARCHES", 2)
-    codes = [client.post("/api/find", data={"name": f"whey {i}", "code": "wrong"}).status_code for i in "abc"]
+    codes = [client.post("/api/find", json={"name": f"whey {i}", "code": "wrong"}).status_code for i in "abc"]
     assert codes == [200, 200, 429] and client.get("/api/config").json()["searches_left"] == 0
-    assert client.post("/api/find", data={"name": "whey d", "code": "open-sesame"}).status_code == 200
+    assert client.post("/api/find", json={"name": "whey d", "code": "open-sesame"}).status_code == 200
 
 
 def test_protein_in_one_scoop_is_not_the_pack_size():

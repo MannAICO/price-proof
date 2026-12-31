@@ -7,9 +7,13 @@ export interface Config {
 export interface Hit { name: string; kind: string; by: 'words' | 'meaning' | 'both'; score: number }
 export interface Hits { query: string; size: string; items: Hit[]; direct: boolean; meaning: boolean }
 
+export type Key = 'name' | 'size' | 'mrp' | 'tag'
+/** What was read on a photo. Marks are places in percent of the photo. */
+export interface Scan { name: string; size: string; mrp: string | null; tag: string | null; marks: Partial<Record<Key, { left: number; top: number; width: number; height: number }>>; example?: boolean }
+
 export interface Unit { price: string; per: string }
 export interface Item { title: string; shop: string; price: string; more: boolean; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
-export interface Found { query: string; country: string; currency: string; items: Item[]; from_photo: boolean; example: boolean }
+export interface Found { query: string; country: string; currency: string; items: Item[]; example: boolean }
 /** A claimed discount next to what the other shops ask today. */
 export interface Deal { others: number; same: number; usual: string; below: number }
 export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean; was: string | null; off: number; spec: string; deal: Deal | null }

@@ -64,9 +64,23 @@ suggests one product ([chat.py](backend/app/chat.py)).
 - "How the AI team chose" shows what each agent did. Nothing from the chat is saved by this app.
 - In the EEA, Switzerland and the UK, visitors see an example chat, because the free AI plan isn't allowed there.
 
+## Photo marks
+
+Take a photo in a shop. The app marks the name, the pack size, the MRP and the price tag on the photo, and then says which is
+cheaper, the shop or the internet ([scan.py](backend/app/scan.py), [Photo.tsx](frontend/src/Photo.tsx)).
+
+![The marks on a drawn example packet](docs/screenshots/photo.png)
+
+- **Correct it first.** Tap a mark to change what was read. No shop search is used until you say it is right.
+- **A price needs proof.** Gemini must also give the words around a price. If the number isn't in those words, it is dropped.
+- **Only the same pack size is compared.** The MRP of a 1 kg packet is never set against a 500 g price.
+- The photo is made smaller in the browser, which also removes the place where it was taken.
+- Everybody can try the drawn example. Own photos need the access code.
+- How often Gemini reads real packets correctly is not measured yet.
+
 ## Finding the cheapest shop
 
-- **Gemini reads the photo** (brand, product, size). Typing the name uses no AI at all.
+- **Gemini reads the photo.** A full product name that you type goes to the shops without any AI.
 - **SerpApi searches Google Shopping.** You pick the exact product, and it lists the shops that sell that one.
 - **Plain Python compares them** ([find.py](backend/app/find.py)): it adds delivery, and uses the price for 1 kg when one
   shop sells 1 kg and another 2 kg.
@@ -140,7 +154,7 @@ For the chat, photos and search by meaning, get a key from [Google AI Studio](ht
 the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 136 tests
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 150 tests
 python ../eval/score_search.py                                       # how good the search is
 ```
 

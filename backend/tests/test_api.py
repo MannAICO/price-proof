@@ -15,7 +15,7 @@ def photo(size=(400, 300), kind="PNG"):
 
 
 def send(client, data, **form):
-    return client.post("/api/find", files={"photo": ("p.png", data, "image/png")}, data=form)
+    return client.post("/api/photo", files={"photo": ("p.png", data, "image/png")}, data=form)
 
 
 @pytest.fixture
@@ -33,14 +33,39 @@ def test_it_starts_without_any_key(client):
     assert client.get("/api/find/example").json()["items"]
 
 
-def test_a_photo_becomes_a_search(client, ai, shops):
-    ai.reply = {"seen": True, "name": "MuscleBlaze Biozyme Whey", "size": "1 kg", "variant": None}
+def test_a_photo_is_read_and_no_shop_is_asked(client, ai, shops):
+    ai.reply = {"seen": True, "name": "MuscleBlaze Biozyme Whey", "name_box": [100, 200, 200, 800], "variant": "Chocolate", "size": "1 kg", "size_box": [700, 100, 760, 300],
+                "mrp": 3499, "mrp_text": "MRP ₹3,499.00 (incl. of all taxes)", "mrp_box": [800, 100, 850, 500], "tag": 2999, "tag_text": "Our price 2999", "tag_box": [900, 0, 990, 400]}
     r = send(client, photo(kind="JPEG"))
-    assert r.status_code == 200 and r.json()["from_photo"] and shops == ["MuscleBlaze Biozyme Whey 1 kg"]
+    assert r.status_code == 200 and not shops
+    d = r.json()
+    assert (d["name"], d["size"], d["mrp"], d["tag"]) == ("MuscleBlaze Biozyme Whey Chocolate", "1 kg", "3499.00", "2999.00")
+    assert d["marks"]["name"] == {"left": 20, "top": 10, "width": 60, "height": 10} and set(d["marks"]) == {"name", "size", "mrp", "tag"}
     path, body, key = ai.requests[-1]
     assert path.endswith(":generateContent") and key == "test-key" and sum("inline_data" in p for p in body["contents"][0]["parts"]) == 1
     form = body["generationConfig"]["responseFormat"]["text"]
     assert form["mimeType"] == "APPLICATION_JSON" and "$ref" not in json.dumps(form["schema"])
+
+
+@pytest.mark.parametrize("value, words, kept", [(3499, "MRP Rs. 3,499/-", "3499.00"), (12999, "₹12,999", "12999.00"), (99.5, "MRP 99.50", "99.50"), (3499, "MRP ₹3,999", None),
+                                                (3499, "", None), (-5, "-5", None), (499, "MRP ₹1,499", None), (149900, "₹1,49,900", "149900.00")])
+def test_a_price_must_be_in_the_words_that_were_read(client, ai, value, words, kept):
+    ai.reply = {"seen": True, "name": "Soap", "mrp": value, "mrp_text": words, "mrp_box": [1, 1, 100, 100]}
+    d = send(client, photo()).json()
+    assert d["mrp"] == kept and ("mrp" in d["marks"]) == (kept is not None)
+
+
+@pytest.mark.parametrize("box", [None, [1, 2, 3], [500, 100, 400, 200], [0, 0, 1000, 1000], [0, 0, 2000, 100], [10, 10, 11, 500]])
+def test_a_box_that_makes_no_sense_is_not_drawn(client, ai, box):
+    ai.reply = {"seen": True, "name": "Soap", "name_box": box}
+    r = send(client, photo())
+    assert r.status_code == 200 and r.json()["marks"] == {}
+
+
+def test_one_number_is_not_used_twice(client, ai):
+    ai.reply = {"seen": True, "name": "Soap", "mrp": 99, "mrp_text": "MRP 99", "mrp_box": [1, 1, 50, 50], "tag": 99, "tag_text": "MRP 99", "tag_box": [1, 1, 50, 50]}
+    d = send(client, photo()).json()
+    assert d["mrp"] == "99.00" and d["tag"] is None
 
 
 def test_bad_photos_and_the_code(client, ai, shops, monkeypatch):

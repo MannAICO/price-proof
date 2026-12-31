@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { money, send, type Stores } from './api'
+import { Marks, SAMPLE } from './Photo'
 import PriceLine from './PriceLine'
 
 /** What a visitor sees before searching: one real result of the example, and what is checked. */
-export default function Intro({ open, busy }: { open: () => void; busy: boolean }) {
+export default function Intro({ open, photo, busy }: { open: () => void; photo: () => void; busy: boolean }) {
   const [ex, setEx] = useState<Stores | null>(null)
   useEffect(() => { send<Stores>('/api/find/stores', { token: 'example-1', title: '', example: true }).then(setEx).catch(() => { /* the page works without it */ }) }, [])
   const one = ex?.options.find(o => o.size === '1 kg'), good = one?.stores.filter(s => s.counts) ?? []
@@ -23,6 +24,16 @@ export default function Intro({ open, busy }: { open: () => void; busy: boolean 
           <p className="tiny">Example with made-up shops and prices.</p>
         </div>
       </section>}
+      <section className="wrap show shot">
+        <Marks url={SAMPLE.url} scan={SAMPLE.scan} india />
+        <div>
+          <h2>Standing in a shop? Take a photo</h2>
+          <p>The app marks the name, the pack size, the MRP and the price tag. You can correct anything it read wrong.</p>
+          <p>Then it tells you if the shop or the internet is cheaper, and by how much.</p>
+          <button className="b" disabled={busy} onClick={photo}>Try the photo example</button>
+          <p className="tiny">Your own photos need an access code for now.</p>
+        </div>
+      </section>
       <section className="wrap checks" id="checks">
         <h2>What gets checked</h2>
         <dl>
