@@ -234,3 +234,20 @@ def test_a_number_must_stand_alone():
                                         ("https://a.in/x?city=<b>", ""), ("https://a.in/city/pune", ""), ("", "")])
 def test_the_city_of_a_price(link, city):
     assert find.city_of(link) == city
+
+
+def results(query, *titles):
+    return find.items({"shopping_results": [dict(title=t, source=f"Shop {k}", extracted_price=100 + k, immersive_product_page_token=f"t{k}") for k, t in enumerate(titles)]}, query)
+
+
+@pytest.mark.parametrize("query, titles, picked", [
+    ("Amul Pure Milk Cheese 20 Cubes", ["Amul Processed Cheese Cubes 200gm", "Amul Cheese Cube - 25gm X 20cubes 500gm"], "Amul Cheese Cube - 25gm X 20cubes 500gm"),       # only one fits
+    ("Heritage Nourish High Protein Paneer 240 g", ["Heritage Nourish Paneer 240 g", "Heritage Nourish High Protein Paneer 240 g", "Heritage Nourish High Protein Paneer 240 g Combo"], "Heritage Nourish High Protein Paneer 240 g"),
+    ("Amul Pure Cheese Slices 200 g", ["Amul Cheese Block 200 g", "Amul Cheese Slices 200 g"], "Amul Cheese Slices 200 g"),
+    ("Amul Milk Cheese Slices 200 g", ["Amul Milk Cheese Block 200 g", "Amul Milk Cheese Tin 200 g"], None),          # neither is the one: ask
+    ("Tata Tea Gold 1 kg", ["Tata Tea Gold", "Tata Tea Gold Leaf"], None),                                             # no shop title says the size: ask
+    ("Tata Tea Gold 1 kg", ["Tata Tea Premium 1 kg"], None), ("Tata Tea Gold", [], None)])
+def test_the_product_that_is_clearly_meant(query, titles, picked):
+    got = results(query, *titles)
+    k = find.clear(query, got)
+    assert (None if k is None else got[k].title) == picked

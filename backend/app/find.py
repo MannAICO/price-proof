@@ -56,6 +56,7 @@ class Found(BaseModel):
     country: str
     currency: str
     items: list[Item]
+    best: Optional[int] = None          # the one that is clearly meant, so nobody has to choose
     example: bool = False
 
 
@@ -253,6 +254,21 @@ def fit(query: str, title: str) -> str:
     return ""
 
 
+_SOFT = {"pure", "processed", "fresh", "natural", "premium", "original", "classic", "quality", "real", "tasty"}         # printed on packets, often left out by shops
+
+
+def clear(query: str, found: list[Item]) -> Optional[int]:
+    """The result to open without asking, or None when a person should choose. A wrong product is worse than one more tap."""
+    asked = size_of(query)
+    ok = [(k, i) for k, i in enumerate(found) if i.fits and i.token and (not asked or i.size)]
+    if len(ok) == 1 and sum(i.fits for i in found) == 1:
+        return ok[0][0]
+    stem = lambda s: {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in _words(s)}                            # cube and cubes
+    want = stem(_SIZE.sub(" ", query)) - _FILLER - _SOFT
+    same = [(k, i) for k, i in ok if all(w in re.sub(r"[^a-z0-9]", "", i.title.lower()) if len(w) > 3 or w.isdigit() else w in stem(i.title) for w in want)]
+    return max(same, key=lambda x: (x[1].shops, -x[0]))[0] if want and same else None
+
+
 # ---- SerpApi
 
 _lock, _used, _cache = threading.Lock(), {"day": date.today(), "n": 0, "public": 0}, {}
@@ -402,7 +418,8 @@ def _search(query: str, country: str) -> dict:
 
 def search(query: str, country: str, owner: bool = True) -> Found:
     data = _call(_search(query, country), owner)
-    return Found(query=query, country=country, currency=COUNTRIES[country][1], items=items(data, query))
+    got = items(data, query)
+    return Found(query=query, country=country, currency=COUNTRIES[country][1], items=got, best=clear(query, got))
 
 
 def stores(token: str, title: str, currency: str, owner: bool = True, query: str = "", country: str = "in") -> Stores:

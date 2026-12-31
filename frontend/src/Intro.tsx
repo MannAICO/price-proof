@@ -4,7 +4,7 @@ import { Marks, SAMPLE } from './Photo'
 import PriceLine from './PriceLine'
 
 /** What a visitor sees before searching: one real result of the example, and what is checked. */
-export default function Intro({ open, photo, busy }: { open: () => void; photo: () => void; busy: boolean }) {
+export default function Intro({ open, photo, take, code, busy }: { open: () => void; photo: () => void; take?: () => void; code: boolean; busy: boolean }) {
   const [ex, setEx] = useState<Stores | null>(null)
   useEffect(() => { send<Stores>('/api/find/stores', { token: 'example-1', title: '', example: true }).then(setEx).catch(() => { /* the page works without it */ }) }, [])
   const one = ex?.options.find(o => o.size === '1 kg'), good = one?.stores.filter(s => s.counts) ?? []
@@ -28,10 +28,10 @@ export default function Intro({ open, photo, busy }: { open: () => void; photo: 
         <Marks url={SAMPLE.url} scan={SAMPLE.scan} india />
         <div>
           <h2>Standing in a shop? Take a photo</h2>
-          <p>The app marks the name, the pack size, the MRP and the price tag. You can correct anything it read wrong.</p>
-          <p>Then it tells you if the shop or the internet is cheaper, and by how much.</p>
-          <button className="b" disabled={busy} onClick={photo}>Try the photo example</button>
-          <p className="tiny">Your own photos need an access code for now.</p>
+          <p>One photo of the front is enough. The app reads the name and the pack size, and shows you the cheapest shop.</p>
+          <p>Type the price in your shop, and it tells you if the internet is cheaper, and by how much.</p>
+          <p className="two">{take && <button className="b go" disabled={busy} onClick={take}>Take a photo</button>}<button className={take ? 'link' : 'b'} disabled={busy} onClick={photo}>See an example</button></p>
+          {take && <p className="tiny">The photo goes to Google's Gemini, which may use it. Don't include people or addresses.{code && ' Photos need an access code where you are.'}</p>}
         </div>
       </section>
       <section className="wrap checks" id="checks">

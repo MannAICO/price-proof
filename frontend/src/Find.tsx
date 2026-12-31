@@ -3,7 +3,7 @@ import { api, keepCode, money, send, type Config, type Found, type Hit, type Hit
 import Also, { daily } from './Also'
 import Chat from './Chat'
 import Intro from './Intro'
-import Photo, { amount as weight, SAMPLE, Saving, shrink } from './Photo'
+import Photo, { amount as weight, SAMPLE, Saving, ShopPrice, shrink, Strip, Working } from './Photo'
 import PriceLine from './PriceLine'
 
 const IDEAS = ['MuscleBlaze whey protein 1 kg', 'boAt Airdopes 141', 'Tata Tea Gold 1 kg']
@@ -42,7 +42,8 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
   const [sure, setSure] = useState(false)                                // and the visitor said it is right
   const typed = useRef('')
   const [hot, setHot] = useState<Store | null>(null)              // the row under the pointer, shown on the price line
-  const input = useRef<HTMLInputElement>(null), box = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
+  const runs = useRef(0), turn = useRef(0)                                                 // leaving the page stops what a photo started
+  const input = useRef<HTMLInputElement>(null), gallery = useRef<HTMLInputElement>(null), box = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!photo) return setThumb('')
@@ -67,9 +68,10 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
   }, [name, country])
 
   async function run(what: string, job: () => Promise<void>) {
+    const mine = ++runs.current                                          // an old answer never changes a newer page
     setBusy(what); setErr('')
-    try { await job() } catch (e: any) { setErr(e.message) }
-    setBusy('')
+    try { await job() } catch (e: any) { if (mine === runs.current) setErr(e.message) }
+    if (mine === runs.current) setBusy('')
   }
   const show = (f: Found) => { setOwn(null); setFound(f); setStores(null); setOthers(false) }
   const look = (what = name) => run('find', async () => {
@@ -77,18 +79,38 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
     show(await send<Found>('/api/find', { name: what, country, code }))
   })
   const forget = () => { setPhoto(null); setScan(null); setSure(false) }
-  const readPhoto = () => run('photo', async () => {
-    const f = new FormData(); f.append('photo', photo!); f.append('code', code)
+  /** One photo in, the cheapest shop out. It stops to ask only when it isn't clear which product is meant. */
+  const readPhoto = (file = photo!) => run('photo', async () => {
+    const mine = ++turn.current, f = new FormData(); f.append('photo', file); f.append('code', code)
     const r = await api<Scan>('/api/photo', { method: 'POST', body: f })
-    keepCode(code); setFound(null); setStores(null); setOwn(null); setSure(false); setScan(r)
+    if (mine !== turn.current) return
+    if (cfg?.needs_code) keepCode(code)
+    setFound(null); setStores(null); setOwn(null); setScan(r)
+    await search(r, mine)
   })
+  const search = async (s: Scan, mine: number) => {
+    const q = weight(s.size) && weight(s.name) ? s.name : `${s.name} ${s.size}`.trim()
+    setSure(true); setName(q); setBusy('find'); typed.current = ''
+    let f: Found
+    try { f = await send<Found>('/api/find', { name: q, country, code }) } catch (e) { if (mine === turn.current) setSure(false); throw e }
+    if (mine !== turn.current) return
+    const i = f.best === null ? null : f.items[f.best]
+    if (i) {
+      setBusy('match')
+      try {
+        const r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, country, code, query: q })
+        if (mine !== turn.current) return
+        show(f); setLeft(false); setSize(r.chosen); return setStores(r)
+      } catch (e) { if (mine === turn.current) show(f); throw e }
+    }
+    show(f)
+  }
   /** The reading is right: now ask the shops. */
   const goScan = () => {
     if (scan!.example) { setSure(true); return demo() }
-    const q = weight(scan!.size) && weight(scan!.name) ? scan!.name : `${scan!.name} ${scan!.size}`.trim()
-    setSure(true); setName(q); look(q)
+    run('find', () => search(scan!, ++turn.current))
   }
-  const samplePhoto = () => { setPhoto(null); setFound(null); setStores(null); setOwn(null); setSure(false); setScan(SAMPLE.scan) }
+  const samplePhoto = () => { home(); setScan(SAMPLE.scan); setSure(true); demo() }
   const choose = (h: Hit, size = '') => { forget(); const q = size ? `${h.name} ${size}` : h.name; setName(q); look(q) }
   /** Our own list first: it costs no shop search. A full product name goes straight to the shops. */
   const ask = async () => {
@@ -118,11 +140,13 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
     const r = await send<Stores>('/api/find/stores', { token: i.token, title: i.title, example: true })
     show(f); setLeft(false); setSize(r.chosen); setStores(r)
   })
-  const home = () => { setOwn(null); setTips([]); setFound(null); setStores(null); setErr(''); forget(); setName('') }
+  const home = () => { turn.current++; runs.current++; setBusy(''); setOwn(null); setTips([]); setFound(null); setStores(null); setErr(''); forget(); setName('') }
   const pick = async (f?: File) => {
     if (!f) return
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setErr('Please choose a PNG, JPG or WebP picture')
-    home(); setPhoto(await shrink(f))
+    const small = await shrink(f)                                          // this also turns other kinds of pictures into a JPG
+    if (!/^image\/(png|jpeg|webp)$/.test(small.type)) return setErr('Please choose a PNG, JPG or WebP picture')
+    home(); setPhoto(small)
+    if (!cfg?.needs_code || code) readPhoto(small)
   }
 
   const fits = found?.items.filter(i => i.fits) ?? [], rest = found?.items.filter(i => !i.fits) ?? []
@@ -183,10 +207,14 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
       {found!.example ? null : s.token ? <button className="b" onClick={() => go(s)}>Open shop</button>
         : <a className="b" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
     </li>)
+  const take = () => input.current?.click(), again = () => take()
+  const working = !photo || !['photo', 'find', 'match'].includes(busy) ? -1 : busy === 'photo' ? 0 : !scan ? -1 : busy === 'find' ? 1 : 2
+  const strip = scan && sure && <Strip url={scan.example ? SAMPLE.url : thumb} scan={scan} change={() => { setSure(false); setErr('') }} again={again} />
+  const near = win ?? good[0]                                             // one shop alone wins nothing, but its price still helps
   const asking = !!scan && !sure, india = country === 'in'
   const also = found && !found.example && india && daily(found.query, fits.map(i => i.title), [...found.items, ...good].some(s => LOCAL.test(s.shop)))
     ? <Also query={found.query} size={stores ? one?.size ?? (stores.options.length === 1 ? stores.options[0].size : '') : ''} /> : null
-  const active = !!(scan || found || stores || own || busy === 'find' || busy === 'example')
+  const active = !!(scan || found || stores || own || working >= 0 || busy === 'find' || busy === 'example')
   return (
     <>
       <header className={`top ${active ? 'small' : ''}`}><div className="wrap">
@@ -199,25 +227,27 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
               onChange={e => { typed.current = e.target.value; setName(e.target.value) }} onBlur={() => setTimeout(() => setTips([]), 150)}
               role="combobox" aria-expanded={tips.length > 0} aria-controls="tips" aria-autocomplete="list" aria-activedescendant={tip >= 0 ? `tip${tip}` : undefined} />}
           {cfg && <select aria-label="Shops in" value={country} onChange={e => setCountry(e.target.value)}>{cfg.countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select>}
-          {(!photo || scan) && cfg?.uploads && <button type="button" className="b photo" onClick={() => input.current?.click()}>Use a photo</button>}
-          <button className="b go" disabled={!cfg || !!busy || (photo && !scan ? false : !name.trim())}>{photo && !scan ? busy === 'photo' ? 'Reading…' : 'Read photo' : busy === 'find' || busy === 'own' ? 'Searching…' : 'Find cheapest'}</button>
-          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
+          {cfg?.uploads && <button type="button" className="b photo" disabled={!!busy} onClick={take}>{photo && !scan ? 'New photo' : 'Take a photo'}</button>}
+          <button className="b go" disabled={!cfg || !!busy || (photo && !scan ? false : !name.trim())}>{photo && !scan ? busy === 'photo' ? 'Reading…' : cfg?.needs_code ? 'Read photo' : 'Try again' : busy === 'find' || busy === 'match' || busy === 'own' ? 'Searching…' : 'Find cheapest'}</button>
+          <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
+          <input ref={gallery} type="file" accept="image/*" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />
           {photo && !scan && cfg?.needs_code && <input className="code" type="password" aria-label="Access code" value={code} onChange={e => setCode(e.target.value)} placeholder="Access code for photos" autoComplete="off" />}
           {tips.length > 0 && <ul id="tips" role="listbox" className="tips">{tips.map((h, k) => (
             <li key={h.name} id={`tip${k}`} role="option" aria-selected={k === tip} onMouseDown={e => { e.preventDefault(); choose(h) }}><b>{h.name}</b><span>{h.kind}</span></li>))}</ul>}
         </form> : <p className="sub">Searching real shops isn't switched on here yet. The example shows how it works.</p>}
-        {photo && !scan && <p className="hint">The photo goes to Google's Gemini, which may use it. Don't include people or addresses.</p>}
         {!active && !photo && <p className="hint">{cfg?.search && country === 'in' && <>Try {IDEAS.map(x => <button key={x} className="idea" onClick={() => { typed.current = ''; setName(x); box.current?.focus() }}>{x}</button>)}</>}
           <button className="link" disabled={!!busy} onClick={() => { forget(); demo() }}>Show me an example</button></p>}
-        {!active && !photo && cfg?.ai && <p className="fine">You can also describe what you need, like “something to keep water hot”. Your words may go to Google's Gemini, which can use them, so don't type personal details.</p>}
+        {!active && !photo && (cfg?.ai || cfg?.uploads) && <p className="fine">{cfg.ai && 'You can also describe what you need, like “something to keep water hot”. '}Your words and photos may go to Google's Gemini, which can use them, so don't include people or personal details.{cfg.uploads && <> <button className="link saved" onClick={() => gallery.current?.click()}>Use a saved photo</button></>}</p>}
         {(err || down) && <p className="oops" role="alert">{err || down}</p>}
       </div></header>
 
       <main ref={list} aria-live="polite">
-        {busy === 'find' ? <div className="wrap wait" aria-label="Searching the shops"><i /><i /><i /></div>
-        : asking ? <Photo url={scan!.example ? SAMPLE.url : thumb} scan={scan!} india={india} busy={!!busy} change={setScan} go={goScan} again={() => { forget(); input.current?.click() }} />
+        {working >= 0 ? <Working url={thumb} scan={scan} step={working} />
+        : busy === 'find' ? <div className="wrap wait" aria-label="Searching the shops"><i /><i /><i /></div>
+        : asking ? <Photo url={scan!.example ? SAMPLE.url : thumb} scan={scan!} india={india} busy={!!busy} change={setScan} go={goScan} again={again} />
         : stores ? <div className="wrap stores">
-          <p className="back">{!scan?.example && <button className="link" onClick={() => setStores(null)}>Choose a different product</button>}{scan && <button className="link" onClick={() => { setSure(false); setStores(null); setFound(null) }}>Back to the photo</button>}</p>
+          <p className="back">{!scan?.example && <button className="link" onClick={() => setStores(null)}>Choose a different product</button>}</p>
+          {strip}
           <h2>{stores.title}</h2>
           {found?.example && <p className="tiny">This is an example with made-up shops and prices.</p>}
           {(stores.options.length > 1 || (stores.options.length === 1 && stores.more.length > 0)) && <div className="sizes" role="group" aria-label="Pack size">
@@ -228,12 +258,12 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           </div>}
           {win && <div className="answer"><div className="label"><div><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : equal.length > 1 ? 'Cheapest shops' : 'Cheapest shop'}</span><strong>{equal.length === 2 ? `${win.shop} and ${equal[1].shop}` : equal.length > 2 ? `${win.shop} and ${equal.length - 1} others` : win.shop}</strong></div>
               <div className="big-price">{money(win.total, cur)}{perUnit && win.unit && <small>{win.size} pack, {money(win.unit.price, cur)} for {win.unit.per}</small>}</div></div>
-            {scan && <Saving scan={scan} win={win} cur={cur} india={india} />}
             {(small || win.city || doubts(win).length > 0 || known) && <div className="facts">
               {win.city && <p className="look"><b>This price is for {win.city}.</b> It can be different where you live, or not sold there.</p>}
               {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
               {known && <p>Cheapest well-known shop: <b>{known.shop}</b>, {money(known.total, cur)}. That is {money(Number(known.total) - Number(win.total), cur)} more.</p>}
               {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}</div>}
+          {scan && near && <div className="compare"><ShopPrice scan={scan} change={setScan} /><Saving scan={scan} win={near} cur={cur} india={india} /></div>}
           {view!.message && <p className="note">{view!.message}</p>}
           {(good.length > 2 || claims.length > 0) && <div className="market">
             <PriceLine stores={good} value={worth} currency={cur} hot={hot} note={perUnit ? `, for ${good[0]?.unit?.per}` : ''} />
@@ -250,8 +280,8 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
             <p>“Well-known” means the shop is on this app's own list of big shops. On those sites, check the seller's name too. The age is when the web address was registered, from the public register. An old address doesn't prove a shop is good, and a new one doesn't prove it is bad. This app can't tell you if a shop is safe.</p>
             <p>A discount is compared with the prices other shops charge today for the same size, without delivery. At least three other shops are needed. It can't show what the shop charged last month.</p></details>
         </div> : found ? <div className="wrap stores">
-          <h2>{found.items.length ? 'Choose your product' : 'Nothing found. Try a shorter name.'}</h2>
-          {scan && <p className="back"><button className="link" onClick={() => { setSure(false); setFound(null) }}>Back to the photo</button></p>}
+          {strip}
+          <h2>{found.items.length ? scan ? 'Which one is yours?' : 'Choose your product' : 'Nothing found. Try a shorter name.'}</h2>
           {found.example && <p className="tiny">This is an example with made-up shops and prices.</p>}
           {found.items.some(i => LOCAL.test(i.shop)) && <p className="tiny">{CITY}</p>}
           <ul className="hits">{(others || !fits.length ? [...fits, ...rest] : fits).map(card)}</ul>
@@ -262,7 +292,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           <p className="tiny">These come from this app's own product list{own.items.some(h => h.by !== 'words') ? ', found by the meaning of your words' : ''}. Pick one to compare the shops.</p>
           <ul className="picks">{own.items.map(h => <li key={h.name}><button disabled={!!busy} onClick={() => choose(h, own.size)}><b>{h.name}</b><span>{h.kind}{own.size && `, ${own.size}`}</span></button></li>)}</ul>
           <p className="other">Not here? <button className="b" disabled={!!busy} onClick={() => look()}>Search all shops for “{own.query}”</button></p>
-        </div> : <Intro open={() => { forget(); demo() }} photo={samplePhoto} busy={!!busy} />}
+        </div> : <Intro open={() => { forget(); demo() }} photo={samplePhoto} take={cfg?.uploads ? take : undefined} code={!!cfg?.needs_code} busy={!!busy} />}
       </main>
       {cfg?.search && <Chat cfg={cfg} country={country} code={code} show={(f, r) => { forget(); show(f); setErr(''); setLeft(false); setSize(r.chosen); setStores(r) }} />}
     </>)

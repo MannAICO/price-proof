@@ -1,11 +1,12 @@
 """Settings, photos and errors. Gemini is a pretend server here."""
 import io
 import json
+from datetime import date
 
 import pytest
 from PIL import Image
 
-from app import config, find
+from app import config, find, main
 
 
 def photo(size=(400, 300), kind="PNG"):
@@ -80,6 +81,20 @@ def test_a_photo_needs_the_code(client, ai, shops, monkeypatch):
     ai.reply = {"seen": True, "name": "Soap", "size": None, "variant": None}
     monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
     assert send(client, photo()).status_code == 403 and send(client, photo(), code="open-sesame").status_code == 200
+
+
+def test_no_code_where_the_free_plan_is_allowed(client, ai, shops, monkeypatch):
+    ai.reply = {"seen": True, "name": "Soap"}
+    monkeypatch.setattr(config, "UPLOAD_CODE", "open-sesame")
+    monkeypatch.setattr(config, "PUBLIC_PHOTOS", 2)
+    monkeypatch.setattr(main, "_photos", {"day": date.today(), "n": 0})
+    at = lambda c: {"cf-ipcountry": c}
+    post = lambda c: client.post("/api/photo", files={"photo": ("p.png", photo(), "image/png")}, headers=at(c))
+    assert client.get("/api/config", headers=at("IN")).json()["needs_code"] is False and client.get("/api/config", headers=at("GB")).json()["needs_code"] is True
+    assert [post(c).status_code for c in ("GB", "DE", "CH", "XX", "IN", "US")] == [403, 403, 403, 403, 200, 200]
+    r = post("IN")
+    assert r.status_code == 429 and "type the name" in r.json()["detail"]
+    assert send(client, photo(), code="open-sesame").status_code == 200             # the owner is not counted
 
 
 def test_gemini_errors_are_plain_and_leak_nothing(client, ai, shops):

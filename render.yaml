@@ -11,7 +11,7 @@ services:
         sync: false
       - key: SERPAPI_KEY        # shop search
         sync: false
-      - key: UPLOAD_CODE        # visitors need this code to search with a photo
+      - key: UPLOAD_CODE        # needed for photos where the free AI plan is not allowed
         generateValue: true
       - key: DATABASE_URL       # PostgreSQL with pgvector, for example Neon
         sync: false

@@ -71,17 +71,22 @@ cheaper, the shop or the internet ([scan.py](backend/app/scan.py), [Photo.tsx](f
 
 ![The marks on a drawn example packet](docs/screenshots/photo.png)
 
-- **Correct it first.** Tap a mark to change what was read. No shop search is used until you say it is right.
+- **One photo, then the answer.** The app reads the front of the packet, searches the shops and opens the cheapest one. Nothing
+  else to press.
+- **It asks when it isn't sure.** Plain Python decides if one result is clearly the product (`clear` in
+  [find.py](backend/app/find.py)). If not, you choose from the list. A wrong product is worse than one more tap.
+- **Easy to correct.** "Not right? Change it" shows the marks on your photo. Tap one to change it, and search again.
+- **Your shop against the internet.** Type the shop's price if it wasn't on the photo.
 - **A price needs proof.** Gemini must also give the words around a price. If the number isn't in those words, it is dropped.
 - **Only the same pack size is compared.** The MRP of a 1 kg packet is never set against a 500 g price.
 - The photo is made smaller in the browser, which also removes the place where it was taken.
-- Everybody can try the drawn example. Own photos need the access code.
+- Photos need no code where Google's free AI plan is allowed, up to a daily number (`PUBLIC_PHOTOS`). Elsewhere they need one.
 - How often Gemini reads real packets correctly is not measured yet.
 
 ## Finding the cheapest shop
 
 - **Gemini reads the photo.** A full product name that you type goes to the shops without any AI.
-- **SerpApi searches Google Shopping.** You pick the exact product, and it lists the shops that sell that one.
+- **SerpApi searches Google Shopping.** You pick the exact product (a photo picks it for you when it's clear), and it lists the shops that sell that one.
 - **Plain Python compares them** ([find.py](backend/app/find.py)): it adds delivery, and uses the price for 1 kg when one
   shop sells 1 kg and another 2 kg.
 - **One product, one row.** Google can list the same product once for every shop or city. The app joins them and keeps every
@@ -144,7 +149,7 @@ results.
 - They go to Google's Gemini. On the free plan, Google may use them to improve its products and people may read them, so the
   app asks you not to send personal details.
 - Google's terms don't allow the free plan for apps offered to users in the EEA, Switzerland or the UK. The chat and the
-  search by meaning are off there, and photos need an access code everywhere.
+  search by meaning are off there, and photos need an access code there.
 - SerpApi gets only the search words.
 
 ## Run it
@@ -158,7 +163,7 @@ For the chat, photos and search by meaning, get a key from [Google AI Studio](ht
 the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 165 tests
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 173 tests
 python ../eval/score_search.py                                       # how good the search is
 ```
 

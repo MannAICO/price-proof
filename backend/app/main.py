@@ -5,6 +5,7 @@ import hmac
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Optional
 
@@ -69,7 +70,7 @@ def ai_here(request: Request) -> bool:
 @app.get("/api/config")
 def get_config(request: Request) -> dict:
     ai = ai_here(request) and db.on()
-    return {"ai": ai, "chat": ai and bool(config.SERPAPI_KEY), "uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE), "search": bool(config.SERPAPI_KEY), "searches_left": find.left(),
+    return {"ai": ai, "chat": ai and bool(config.SERPAPI_KEY), "uploads": bool(config.GEMINI_API_KEY), "needs_code": bool(config.UPLOAD_CODE) and not ai_here(request), "search": bool(config.SERPAPI_KEY), "searches_left": find.left(),
             "countries": [{"code": k, "name": v[0]} for k, v in find.COUNTRIES.items()]}
 
 
@@ -95,12 +96,29 @@ def find_example() -> find.Found:
     return find.example()
 
 
+_photos = {"day": date.today(), "n": 0}
+
+
+def public_photo() -> None:
+    """Photos without the code get a part of the day's AI calls, so the chat still has some."""
+    if _photos["day"] != date.today():
+        _photos.update(day=date.today(), n=0)
+    if _photos["n"] >= config.PUBLIC_PHOTOS:
+        raise HTTPException(429, "Today's free photos are used up. You can still type the name.")
+    _photos["n"] += 1
+
+
 @app.post("/api/photo", response_model=scan.Scan)
 def read_photo(request: Request, photo: Annotated[UploadFile, File()], code: Annotated[str, Form(max_length=100)] = "") -> scan.Scan:
-    """What is on the photo, and where. No shop is asked yet, so a wrong reading can be corrected first.
-    It needs the code, because Google's free plan can't be offered to every visitor."""
-    need_code(request, code)
+    """What is on the photo, and where. Where Google's free plan is allowed, everybody can use it, up to a daily number.
+    Anywhere else it needs the code."""
+    free = not has_code(code)
+    if free and not ai_here(request):
+        need_code(request, code)
     limit(request, "photo", 15)
+    if free:
+        limit(request, "photos today", 12, 86400)
+        public_photo()
     try:
         return scan.read(pictures.as_png(photo.file.read(config.MAX_BYTES + 1)))
     except pictures.BadImage as e:

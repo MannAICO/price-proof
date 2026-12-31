@@ -32,6 +32,33 @@ export function Marks({ url, scan, india, on, tap }: { url: string; scan: Scan; 
     </div>)
 }
 
+/** While the app reads the photo and asks the shops. Nobody has to press anything. */
+export function Working({ url, scan, step }: { url: string; scan: Scan | null; step: number }) {
+  const steps = [scan ? `Read: ${title(scan)}` : 'Reading the packet', 'Finding the product', 'Comparing the shops']
+  return (
+    <div className="wrap working">
+      <img src={url} alt="Your photo" />
+      <ol>{steps.map((s, k) => <li key={k} className={k < step ? 'done' : k === step ? 'now' : ''}>{s}{k === step && '…'}</li>)}</ol>
+    </div>)
+}
+
+/** "Amul Cheese Cubes, 500 g" */
+export const title = (s: Scan) => s.size && !s.name.toLowerCase().includes(s.size.toLowerCase()) ? `${s.name}, ${s.size}` : s.name
+
+/** Above the result: what the app read, and the way to correct it. */
+export function Strip({ url, scan, change, again }: { url: string; scan: Scan; change: () => void; again: () => void }) {
+  return (
+    <div className="strip"><img src={url} alt="" />
+      <p><span>From {scan.example ? 'the example' : 'your'} photo</span><b>{title(scan)}</b></p>
+      <div><button className="link" onClick={change}>Not right? Change it</button>{!scan.example && <button className="link" onClick={again}>New photo</button>}</div></div>)
+}
+
+/** Standing in a shop: its price against the internet. */
+export function ShopPrice({ scan, change }: { scan: Scan; change: (s: Scan) => void }) {
+  return <label className="shop-price">What does your shop charge?
+    <input value={scan.tag ?? ''} readOnly={scan.example} inputMode="decimal" maxLength={10} placeholder="Type the price" onChange={e => change({ ...scan, tag: e.target.value.replace(/[^\d.]/g, '') || null })} /></label>
+}
+
 /** The photo with its marks, next to what was read. Everything can be corrected before a shop is asked. */
 export default function Photo({ url, scan, india, busy, change, go, again }: { url: string; scan: Scan; india: boolean; busy: boolean; change: (s: Scan) => void; go: () => void; again: () => void }) {
   const [on, setOn] = useState<Key | null>(null), boxes = useRef<Partial<Record<Key, HTMLInputElement | null>>>({})
@@ -40,7 +67,7 @@ export default function Photo({ url, scan, india, busy, change, go, again }: { u
   const tap = (k: Key) => { boxes.current[k]?.focus(); boxes.current[k]?.select() }
   return (
     <div className="wrap stores">
-      <h2>Is this right?</h2>
+      <h2>What the app read</h2>
       <p className="tiny">{scan.example ? 'This is an example with a drawn packet, a made-up brand and made-up prices.' : 'The marks show what was read on your photo.'} Tap a mark or a box to correct it.</p>
       <div className="scan">
         <Marks url={url} scan={scan} india={india} on={on} tap={tap} />
@@ -49,8 +76,8 @@ export default function Photo({ url, scan, india, busy, change, go, again }: { u
             <input ref={e => { boxes.current[k] = e }} value={scan[k] ?? ''} placeholder={hint[k]} readOnly={scan.example} required={k === 'name'} maxLength={k === 'name' ? 100 : 20} inputMode={k === 'mrp' || k === 'tag' ? 'decimal' : undefined}
               onFocus={() => setOn(k)} onBlur={() => setOn(null)}
               onChange={e => change({ ...scan, [k]: k === 'mrp' || k === 'tag' ? e.target.value.replace(/[^\d.]/g, '') || null : e.target.value })} /></label>)}
-          <button className="b go" disabled={busy || !scan.name.trim()}>{busy ? 'Searching…' : 'Find cheapest'}</button>
-          <button type="button" className="link" onClick={again}>Use another photo</button>
+          <button className="b go" disabled={busy || !scan.name.trim()}>{busy ? 'Searching…' : 'Search again'}</button>
+          <button type="button" className="link" onClick={again}>New photo</button>
         </form>
       </div>
     </div>)

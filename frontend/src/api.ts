@@ -13,7 +13,7 @@ export interface Scan { name: string; size: string; mrp: string | null; tag: str
 
 export interface Unit { price: string; per: string }
 export interface Item { title: string; shop: string; price: string; more: boolean; shops: number; top: string | null; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
-export interface Found { query: string; country: string; currency: string; items: Item[]; example: boolean }
+export interface Found { query: string; country: string; currency: string; items: Item[]; best: number | null; example: boolean }
 /** A claimed discount next to what the other shops ask today. */
 export interface Deal { others: number; same: number; usual: string; below: number }
 export interface Store { shop: string; title: string; price: string; delivery: string | null; total: string; size: string; known: boolean; unit: Unit | null; link: string; token: string; warnings: string[]; counts: boolean; site: string; big: boolean; low: boolean; was: string | null; off: number; city: string; spec: string; deal: Deal | null }
