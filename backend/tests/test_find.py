@@ -219,3 +219,18 @@ def test_sizes_are_shown_the_way_shops_write_them(title, shown):
 def test_2_2_lb_is_priced_as_1_kg():
     r = run(shop("A", 2599, title="Whey 2.2 lb"), shop("B", 2700), title="Whey")
     assert r.stores[0].size == "1 kg" and r.stores[0].unit.price == 2599
+
+
+def test_a_number_must_stand_alone():
+    """A real search: 20 cubes (500 g) was mixed with 200 g packs, because "20" is inside "200gm"."""
+    q = "Amul Pure Milk Cheese 20 Cubes"
+    assert find.fit(q, "Amul Cheese Cube - 25gm X 20cubes 500gm") == ""
+    assert "20" in find.fit(q, "Amul Processed Cheese Cubes 200gm") and find.fit(q, "Amul Processed Gouda Cheese Cubes 200 g (Carton)")
+    assert find.fit("logitech g102 mouse", "Logitech G 102 Gaming Mouse 8000 DPI") == "" and find.fit("iphone 17", "Apple iPhone 17 256GB") == ""
+    assert find.fit("iphone 17", "Apple iPhone 170 Case-free") != ""
+
+
+@pytest.mark.parametrize("link, city", [("https://www.jiomart.com/p/groceries/x/599?source=fbads&city=Jabalpur&pin=482007", "Jabalpur"), ("https://a.in/x?city=NEW%20DELHI", "New Delhi"),
+                                        ("https://a.in/x?city=<b>", ""), ("https://a.in/city/pune", ""), ("", "")])
+def test_the_city_of_a_price(link, city):
+    assert find.city_of(link) == city

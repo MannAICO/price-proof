@@ -16,7 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from statistics import median
 from typing import Optional
-from urllib.parse import quote, quote_plus
+from urllib.parse import parse_qs, quote, quote_plus, urlsplit
 
 import httpx
 from pydantic import BaseModel
@@ -85,6 +85,7 @@ class Store(BaseModel):
     low: bool = False                   # far below what the other shops ask
     was: Optional[Decimal] = None       # the crossed-out price the shop shows
     off: int = 0                        # the discount it claims, in percent
+    city: str = ""                      # the price is for this city only, says the shop's link
     spec: str = ""                      # memory and storage, if the shop's title says it
     deal: Optional[Deal] = None         # that claim next to what other shops ask today
 
@@ -231,7 +232,14 @@ def fit(query: str, title: str) -> str:
         return f"Not new: {m[0].lower()}"
     q, t = _words(_SIZE.sub(" ", query)) - _FILLER, _words(title)
     joined = re.sub(r"[^a-z0-9]", "", title.lower())
-    missing = [w for w in sorted(q) if w not in t and w not in joined]
+    def there(w: str) -> bool:
+        if w in t:
+            return True
+        if not any(c.isdigit() for c in w):
+            return w in joined
+        parts = r"[\s-]*".join(re.findall(r"\d+|[^\W\d]+", w))              # 'G102' is in 'G 102', but '20 cubes' isn't in '200gm'
+        return bool(re.search(rf"(?<!\d){parts}(?!\d)", title.lower()))
+    missing = [w for w in sorted(q) if not there(w)]
     must = [w for w in missing if any(c.isdigit() for c in w) or w in _SPECIAL]
     if must or len(missing) > len(q) / 3:
         return "The name is different: no " + ", ".join(f"“{w}”" for w in (must or missing)[:3])
@@ -293,6 +301,12 @@ def _link(v) -> str:
     if not isinstance(v, str) or not re.match(r"https://[\w.-]+(/|\?|$)", v):
         return ""
     return quote(v, safe=":/?&=#%+,;@!$*()[]~-._|")
+
+
+def city_of(link: str) -> str:
+    """Grocery shops have one price for each city: ...?city=Jabalpur&pin=482007"""
+    got = parse_qs(urlsplit(link).query).get("city", [""])[0].strip()
+    return got.title() if re.fullmatch(r"[A-Za-z][A-Za-z .-]{1,39}", got) else ""
 
 
 def on_google(shop: str, title: str) -> str:
@@ -419,7 +433,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         own, total = size_of(name) or size_in_link(link), price + (ship or 0)
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
-                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe, spec=spec_of(name), token=str(s.get("token") or "") if not link else "")
+                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe, city=city_of(link), spec=spec_of(name), token=str(s.get("token") or "") if not link else "")
         was = _money(s.get("extracted_original_price"))
         if was and price < was <= price * 20:
             st.was, st.off = was, int((100 * (was - price) / was).quantize(Decimal(1), ROUND_HALF_UP))

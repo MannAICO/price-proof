@@ -83,3 +83,4 @@
 .saving { padding: 13px 20px 0 } .saving p { margin: 0 0 6px } .saving .big { font-size: 20px } .saving .look { color: #8a3a00 } .back { display: flex; gap: 22px; margin: 0 }
 .show.shot { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); padding-top: 0 } .show.shot .mark { pointer-events: none } .show.shot .marked img { max-height: 430px }
 @media (max-width: 820px) { .scan, .show.shot { grid-template-columns: minmax(0, 1fr); gap: 22px } }
+.alt { display: block; width: fit-content; margin-top: 6px; font-size: 14px; color: var(--soft) }

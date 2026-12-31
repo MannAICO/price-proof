@@ -175,8 +175,9 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
   const row = (s: Store, k: number) => (
     <li key={k} className={`shop ${s === win ? 'first' : ''} ${s.counts ? '' : 'out'}`} onMouseEnter={() => setHot(s)} onMouseLeave={() => setHot(null)}>
       <div><b className="name">{s.shop}</b><span>{s.size ? `${s.size} pack${s.known ? '' : ' (not confirmed)'}. ` : ''}{s.spec && `${s.spec}. `}{delivery(s)}</span>
-        {badge(s)}{deal(s)}
-        {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}</div>
+        {s.city && <em className="tag look">Price for {s.city}</em>}{s.city && ' '}{badge(s)}{deal(s)}
+        {s.warnings.filter(w => w !== 'Delivery cost not shown').map(w => <small key={w}>{w}</small>)}
+        {!found!.example && (s.city || LOCAL.test(s.shop)) && (s.token || !s.link.startsWith('https://www.google.')) && <a className="alt" href={`https://www.google.com/search?q=${encodeURIComponent(`${s.shop} ${s.title || found!.query || ''}`)}`} target="_blank" rel="noopener noreferrer">Page not found? Search Google</a>}</div>
       <p className="cost"><b>{money(s.total, cur)}</b>{s.off >= 5 && s.was && <s>{money(s.was, cur)}</s>}{perUnit && s.unit && <span>{money(s.unit.price, cur)} for {s.unit.per}</span>}</p>
       {found!.example ? null : s.token ? <button className="b" onClick={() => go(s)}>Open shop</button>
         : <a className="b" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
@@ -225,7 +226,8 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           {win && <div className="answer"><div className="label"><div><span>{one ? `Cheapest shop for ${one.size}` : perUnit ? 'Best value of all sizes' : equal.length > 1 ? 'Cheapest shops' : 'Cheapest shop'}</span><strong>{equal.length === 2 ? `${win.shop} and ${equal[1].shop}` : equal.length > 2 ? `${win.shop} and ${equal.length - 1} others` : win.shop}</strong></div>
               <div className="big-price">{money(win.total, cur)}{perUnit && win.unit && <small>{win.size} pack, {money(win.unit.price, cur)} for {win.unit.per}</small>}</div></div>
             {scan && <Saving scan={scan} win={win} cur={cur} india={india} />}
-            {(small || doubts(win).length > 0 || known) && <div className="facts">
+            {(small || win.city || doubts(win).length > 0 || known) && <div className="facts">
+              {win.city && <p className="look"><b>This price is for {win.city}.</b> It can be different where you live, or not sold there.</p>}
               {doubts(win).length > 0 && <p className="look"><b>Check this shop before you pay:</b> {doubts(win).join(', ')}.</p>}
               {known && <p>Cheapest well-known shop: <b>{known.shop}</b>, {money(known.total, cur)}. That is {money(Number(known.total) - Number(win.total), cur)} more.</p>}
               {small && <p>Want to spend less today? {small.shop} has the {small.size} pack for {money(small.total, cur)}.</p>}</div>}</div>}

@@ -288,6 +288,8 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
         text += f" I didn't find {need.size}, so this is the {best.size} pack." if need.size else f" This is the {best.size} pack."
     pay = money(best.total, currency) + (" with free delivery" if best.delivery == 0 else ", delivery included" if best.delivery else ". Its delivery cost isn't shown")
     text += f" The cheapest of {len(good)} shops is {best.shop}: {pay}." if len(good) > 1 else f" I found one shop, {best.shop}: {pay}."
+    if best.city:
+        text += f" That price is for {best.city} and can be different where you live."
     if need.budget and inside and best.total > need.budget:
         text += f" That is over your {money(need.budget, currency)}."
     return Advice(text=text, found=found, stores=s, best=best, team=[*team, Step(who="Shops", did=f"Real prices from {len(good)} {'shop' if len(good) == 1 else 'shops'}, compared by the app's own code")])
