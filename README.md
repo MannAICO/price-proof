@@ -87,6 +87,7 @@ cheaper, the shop or the internet ([scan.py](backend/app/scan.py), [Photo.tsx](f
 - **One product, one row.** Google can list the same product once for every shop or city. The app joins them and keeps every
   shop in the comparison. Combo packs come after the single pack.
 - **Grocery prices belong to a city.** If the shop's link names one, the app shows it: "Price for Jabalpur".
+- **Other grocery shops.** Google Shopping leaves out many grocery prices, so for food the app links to the search pages of BigBasket, Blinkit, JioMart and Zepto. It doesn't read their prices.
 - **Pick your pack size.** Each size (500 g, 1 kg, 2 kg...) has its own cheapest shop.
 - **Some prices can't win:** out of stock, used, or less than half the usual price (it may be fake or a different size).
 - **The discount check:** a claimed discount is compared with what at least three other shops charge today for the same size.

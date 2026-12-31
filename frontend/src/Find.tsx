@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api, keepCode, money, send, type Config, type Found, type Hit, type Hits, type Item, type Option, type Scan, type Store, type Stores } from './api'
+import Also, { daily } from './Also'
 import Chat from './Chat'
 import Intro from './Intro'
 import Photo, { amount as weight, SAMPLE, Saving, shrink } from './Photo'
@@ -183,6 +184,8 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
         : <a className="b" href={s.link} target="_blank" rel="noopener noreferrer">{s.link.startsWith('https://www.google.') ? 'Find on Google' : 'Open shop'}</a>}
     </li>)
   const asking = !!scan && !sure, india = country === 'in'
+  const also = found && !found.example && india && daily(found.query, fits.map(i => i.title), [...found.items, ...good].some(s => LOCAL.test(s.shop)))
+    ? <Also query={found.query} size={stores ? one?.size ?? (stores.options.length === 1 ? stores.options[0].size : '') : ''} /> : null
   const active = !!(scan || found || stores || own || busy === 'find' || busy === 'example')
   return (
     <>
@@ -241,6 +244,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}
+          {also}
           <p className="tiny">Prices come from Google Shopping and can be a little old. Check the shop's page before you pay.</p>
           <details className="how"><summary>How are shops and discounts checked?</summary>
             <p>“Well-known” means the shop is on this app's own list of big shops. On those sites, check the seller's name too. The age is when the web address was registered, from the public register. An old address doesn't prove a shop is good, and a new one doesn't prove it is bad. This app can't tell you if a shop is safe.</p>
@@ -252,6 +256,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           {found.items.some(i => LOCAL.test(i.shop)) && <p className="tiny">{CITY}</p>}
           <ul className="hits">{(others || !fits.length ? [...fits, ...rest] : fits).map(card)}</ul>
           {!others && fits.length > 0 && rest.length > 0 && <button className="link" onClick={() => setOthers(true)}>Show {rest.length} more that may be a different product or size</button>}
+          {also}
         </div> : own ? <div className="wrap stores">
           <h2>Which one do you mean?</h2>
           <p className="tiny">These come from this app's own product list{own.items.some(h => h.by !== 'words') ? ', found by the meaning of your words' : ''}. Pick one to compare the shops.</p>
