@@ -99,3 +99,8 @@ def test_the_same_offer_is_listed_once():
 def test_an_official_shop_of_a_known_name():
     assert trust.big("HealthKart Official", "") and trust.big("MuscleBlaze Official Store", "") and not trust.big("HealthKart Official", "health-kart.shop")
     assert not trust.big("Official Deals", "")
+
+
+@pytest.mark.parametrize("site, name", [("zepto.com", "Zepto"), ("", "Zepto"), ("", "blinkit.com"), ("blinkit.com", "blinkit.com"), ("", "bigbasket.com")])
+def test_the_big_grocery_shops_are_well_known(site, name):
+    assert trust.big(name, site) and not trust.big(name, "zepto-offers.shop")

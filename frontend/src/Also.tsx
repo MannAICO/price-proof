@@ -1,9 +1,8 @@
-/** Grocery shops that Google Shopping often leaves out. Each link opens that shop's own search. */
+/** Grocery shops that Google Shopping often leaves out. Each link opens that shop's own search. Zepto isn't here: its search page found nothing when it was opened from a link. */
 const SHOPS: [string, (q: string) => string][] = [
   ['BigBasket', q => `https://www.bigbasket.com/ps/?q=${q}`],
   ['Blinkit', q => `https://blinkit.com/s/?q=${q}`],
   ['JioMart', q => `https://www.jiomart.com/products/?q=${q}`],
-  ['Zepto', q => `https://www.zepto.com/search?query=${q}`],
 ]
 const WEIGHT = /\d\s*(g|gm|gms|gram|grams|kg|ml|l|ltr|litre|liter)\b/i
 const FOOD = /\b(milk|cheese|paneer|butter|ghee|curd|dahi|yogh?urt|atta|rice|dal|oil|salt|sugar|tea|coffee|biscuits?|cookies|noodles|maggi|masala|chips|namkeen|chocolate|juice|jam|honey|ketchup|sauce|oats|cornflakes|bread|eggs?|soap|shampoo|toothpaste|detergent|diapers?)\b/i

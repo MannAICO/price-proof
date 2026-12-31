@@ -15,12 +15,12 @@ from typing import Optional
 import httpx
 
 BIG = set("""amazon.in amazon.com amazon.co.uk amazon.ca amazon.com.au amazon.ae flipkart.com croma.com reliancedigital.in jiomart.com tatacliq.com
-myntra.com ajio.com nykaa.com nykaaman.com nykaafashion.com meesho.com snapdeal.com healthkart.com muscleblaze.com apollopharmacy.in apollo247.com 1mg.com netmeds.com bigbasket.com
+myntra.com ajio.com nykaa.com nykaaman.com nykaafashion.com meesho.com snapdeal.com healthkart.com muscleblaze.com apollopharmacy.in apollo247.com 1mg.com netmeds.com bigbasket.com zepto.com zeptonow.com
 blinkit.com vijaysales.com decathlon.in decathlon.com firstcry.com pepperfry.com apple.com samsung.com mi.com walmart.com walmart.ca target.com bestbuy.com
 bestbuy.ca costco.com ebay.com ebay.co.uk ebay.com.au newegg.com argos.co.uk currys.co.uk johnlewis.com boots.com tesco.com jbhifi.com.au kmart.com.au
 woolworths.com.au noon.com carrefouruae.com sharafdg.com kartwise.example""".split())
 NAMES = {"amazon.in", "amazon.com", "amazon", "flipkart", "croma", "reliance digital", "jiomart", "tata cliq", "tata cliq luxury", "myntra", "ajio", "nykaa",
-         "healthkart", "muscleblaze", "apollo247", "apollo pharmacy", "tata 1mg", "netmeds", "bigbasket", "vijay sales", "decathlon", "walmart", "target",
+         "healthkart", "muscleblaze", "apollo247", "apollo pharmacy", "tata 1mg", "netmeds", "bigbasket", "zepto", "blinkit", "vijay sales", "decathlon", "walmart", "target",
          "best buy", "costco", "argos", "currys", "john lewis", "jb hi-fi", "noon"}
 HOSTED = {"myshopify.com", "wixsite.com", "blogspot.com", "wordpress.com", "square.site", "mydukaan.io", "github.io", "business.site"}     # the age is the service's, not the shop's
 
@@ -51,7 +51,8 @@ def site_of(link: str) -> str:
 
 def big(shop: str, site: str) -> bool:
     """The address decides when we have it, because anyone can call a shop 'Amazon'."""
-    return site in BIG if site else re.sub(r"\s+official(\s+store)?$", "", shop.strip().lower()) in NAMES
+    name = re.sub(r"\s+official(\s+store)?$", "", shop.strip().lower())
+    return site in BIG if site else name in NAMES or name in BIG              # Google calls some shops "bigbasket.com"
 
 
 def since(site: str) -> Optional[date]:
