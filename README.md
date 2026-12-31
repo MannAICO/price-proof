@@ -59,6 +59,7 @@ suggests one product ([chat.py](backend/app/chat.py)).
 
 - **The AI never writes a price.** Prices, shops and discounts are added by plain Python from the shop data. If the AI's
   reason has a number that isn't in the data, or a promise like "definitely", the reason is thrown away.
+- **A budget is a budget.** If the shops ask more than the search list said, the app moves to another product, or says that nothing fits.
 - **Other choices.** Up to three more products from other brands, cheapest first. They come from the same search, so they cost nothing.
 - **It suggests, it doesn't sell.** People buy on the shop's own site. It says when a shop isn't well known.
 - **A new wish replaces the old one.** Plain Python checks it: after a paneer search, "milk 500 ml" must search for milk.
@@ -96,6 +97,7 @@ cheaper, the shop or the internet ([scan.py](backend/app/scan.py), [Photo.tsx](f
 - **Grocery prices belong to a city.** If the shop's link names one, the app shows it: "Price for Jabalpur".
 - **Other grocery shops.** Google Shopping leaves out many grocery prices, so for food the app links to the search pages of BigBasket, Blinkit and JioMart. It doesn't read their prices.
 - **Pick your pack size.** Each size (500 g, 1 kg, 2 kg...) has its own cheapest shop.
+- **Import shops don't set the usual price.** Desertcart and Ubuy can ask five times as much, which made fair prices look fake.
 - **Some prices can't win:** shops that sell mainly to businesses, out of stock, used, or less than half the usual price (it may be fake or a different size).
 - **The discount check:** a claimed discount is compared with what at least three other shops charge today for the same size.
   "Says 50% off, but all 4 other shops charge about the same or less." It uses only today's prices, so it can't show what
@@ -165,7 +167,7 @@ For the chat, photos and search by meaning, get a key from [Google AI Studio](ht
 the visitor's country, which Cloudflare adds on Render, so they stay off on your own computer.
 
 ```bash
-cd backend && pip install -r requirements-dev.txt && pytest -q      # 188 tests
+cd backend && pip install -r requirements-dev.txt && pytest -q      # 192 tests
 python ../eval/score_search.py                                       # how good the search is
 ```
 

@@ -263,3 +263,12 @@ def test_shops_for_businesses_never_win():
     assert s.stores[s.winner].shop == "Zepto" and not s.stores[-1].counts and s.stores[-1].warnings == ["Sells mainly to businesses"]
     for o in s.options:
         assert [x.shop for x in o.stores if x.counts] == ["Zepto", "BigBasket"]
+
+
+def test_import_shops_dont_make_a_fair_price_look_fake():
+    """A real search: a sunscreen for about 450 was left out, because Desertcart and Ubuy ask 2,400 and more."""
+    rows = [("Hyphen", 449), ("Desertcart.ae", 2424), ("desertcart.in", 2600), ("Ubuy India", 2900), ("Ubuy", 3000)]
+    data = {"product_results": {"title": "Hyphen SPF 50 Sunscreen 50 ml", "stores": [dict(name=n, title="Hyphen SPF 50 Sunscreen 50 ml", extracted_price=p, shipping_extracted=0, link="https://x.in/" + str(p)) for n, p in rows]}}
+    s = find.compare(data, "", "INR")
+    assert s.stores[s.winner].shop == "Hyphen" and not s.stores[0].low and "much cheaper" in s.message
+    assert find.compare(data, "", "AED").stores[0].shop != "Hyphen"                             # at home in the UAE it is a normal shop

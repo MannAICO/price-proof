@@ -318,23 +318,43 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
         text = f"I'm not sure about this one, but the closest is {item.title}."
 
     more = others(choice, item, need)
+
+    def ask(i: find.Item):
+        """The shops for one product, and the one to name. The search list can show a price that its shops don't have."""
+        s = find.stores(i.token, i.title, currency, owner, query, country)
+        view = s.options[s.chosen] if s.chosen is not None else s
+        good = [x for x in view.stores if x.counts]
+        best = None if not good else min(good, key=lambda x: (x.total, x.delivery is None, not x.big)) if view is s and s.by_unit else good[view.winner or 0]      # mixed sizes: what they pay today
+        if best and need.budget and inside and best.total > need.budget:                          # a shop left out only for not showing its size may still fit
+            near = [x for x in s.stores if x.total <= need.budget and not x.counts and all(w in ("Pack size not shown", "Delivery cost not shown") for w in x.warnings)]
+            best = min(near, key=lambda x: x.total, default=best)
+        return s, good, best
+
     try:
-        s = find.stores(item.token, item.title, currency, owner, query, country)
+        s, good, best = ask(item)
     except ReaderError:                                                                         # one search left, not two
         return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}. I couldn't compare the other shops now.", found=found, others=more, team=team)
-    view = s.options[s.chosen] if s.chosen is not None else s
-    good = [x for x in view.stores if x.counts]
-    if not good:
+    if best and need.budget and inside and best.total > need.budget:                            # the shops ask more than the search list said: try one other product
+        second = next((i for i, _ in sorted(choice, key=lambda c: not c[0].fits) if any(i is m for m in more)), None)
+        try:
+            again = ask(second) if second else None
+        except ReaderError:
+            again = None
+        if again and again[2] and again[2].total <= need.budget:
+            team.append(Step(who="Shops", did=f"{item.title} costs {money(best.total, currency)} now, over the budget. Moved to {second.title}"[:300]))
+            item, (s, good, best) = second, again
+            text, more = f"I suggest {item.title}. It fits your {money(need.budget, currency)} budget.", [i for i in others(choice, item, need) if i.title != choice[n - 1][0].title]
+        else:
+            over = f"{item.title} is over your {money(need.budget, currency)}: {best.shop} asks {money(best.total, currency)}."
+            return Advice(text=f"{over} " + ("These other choices showed a lower price in the search. Press Compare to check one." if more else "Try a bigger budget, or another brand."), found=found, others=more, team=team)
+    if not good and not best:
         return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}.", found=found, others=more, team=team)
-    best = min(good, key=lambda x: (x.total, x.delivery is None, not x.big)) if view is s and s.by_unit else good[view.winner or 0]      # mixed sizes: what they pay today
-    if need.size and not best.size:
+    if not best.size and (need.size or not best.counts):
         text += " The shop doesn't show the pack size, so check it."
     elif best.size and not find._alike(find.size_of(best.size), find.size_of(need.size)):
         text += f" I didn't find {need.size}, so this is the {best.size} pack." if need.size else f" This is the {best.size} pack."
     pay = money(best.total, currency) + (" with free delivery" if best.delivery == 0 else ", delivery included" if best.delivery else ". Its delivery cost isn't shown")
-    text += f" The cheapest of {len(good)} shops is {best.shop}: {pay}." if len(good) > 1 else f" I found one shop, {best.shop}: {pay}."
+    text += f" The cheapest of {len(good)} shops is {best.shop}: {pay}." if len(good) > 1 and best.counts else f" {best.shop} has it for {pay}." if not best.counts else f" I found one shop, {best.shop}: {pay}."
     if best.city:
         text += f" That price is for {best.city} and can be different where you live."
-    if need.budget and inside and best.total > need.budget:
-        text += f" That is over your {money(need.budget, currency)}."
     return Advice(text=text, found=found, stores=s, best=best, others=more, team=[*team, Step(who="Shops", did=f"Real prices from {len(good)} {'shop' if len(good) == 1 else 'shops'}, compared by the app's own code")])

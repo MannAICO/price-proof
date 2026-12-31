@@ -232,3 +232,45 @@ def test_a_short_answer_keeps_the_old_product(world, new, ai_says):
 def test_no_old_wish_in_a_first_message(world):
     talk(world, "milk 500ml")
     assert "Before this" not in world.seen[-1][1]
+
+
+@pytest.fixture
+def dear(world, monkeypatch):
+    """The list says 450, the product's shops ask 2,424. A real sunscreen search."""
+    real = {"tokA": [("Desertcart.ae", 2424, "Hyphen Sunscreen 50 ml")], "tokB": [("Mamaearth", 300, "Mamaearth Sunscreen 50 ml")]}
+    calls = []
+
+    def get(url, params, timeout):
+        calls.append(params["engine"])
+        d = {"shopping_results": [dict(title=t, source=s, extracted_price=p, immersive_product_page_token=k) for t, s, p, k in
+                                  (("Hyphen Sunscreen 50 ml", "Hyphen", 450, "tokA"), ("Mamaearth Sunscreen 50 ml", "Mamaearth", 300, "tokB"))]}
+        if "page_token" in params:
+            rows = real[params["page_token"]]
+            d = {"product_results": {"title": rows[0][2], "stores": [dict(name=n, title=t, extracted_price=p, shipping_extracted=0, link="https://s.example/p") for n, p, t in rows]}}
+        return httpx.Response(200, json=d, request=httpx.Request("GET", url))
+    monkeypatch.setattr(find.httpx, "get", get)
+    monkeypatch.setattr(find, "others", lambda *a: [])
+    world.real, world.engines = real, calls
+    return world
+
+
+def sun(c):
+    return c.post("/api/chat/advice", json={"need": {"search": "sunscreen", "size": "", "budget": 500, "wish": ""}}, headers=IN).json()
+
+
+def test_over_the_budget_it_moves_to_another_product(dear):
+    r = sun(dear)
+    assert r["text"].startswith("I suggest Mamaearth Sunscreen 50 ml. It fits your ₹500 budget.") and r["best"]["total"] == "300.00"
+    assert r["others"] == [] and any("over the budget" in t["did"] for t in r["team"]) and len(dear.engines) == 3
+
+
+def test_when_nothing_fits_the_budget_it_says_so(dear):
+    dear.real["tokB"] = [("Ubuy", 1900, "Mamaearth Sunscreen 50 ml")]
+    r = sun(dear)
+    assert r["text"].startswith("Hyphen Sunscreen 50 ml is over your ₹500: Desertcart.ae asks ₹2,424.") and r["best"] is None and [i["title"] for i in r["others"]] == ["Mamaearth Sunscreen 50 ml"]
+
+
+def test_a_cheap_shop_that_only_hides_the_size_is_used(dear):
+    dear.real["tokA"] += [("Hyphen", 450, "Hyphen Sunscreen")]
+    r = sun(dear)
+    assert "Hyphen has it for ₹450 with free delivery." in r["text"] and "doesn't show the pack size" in r["text"] and len(dear.engines) == 2

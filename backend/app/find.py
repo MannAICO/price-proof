@@ -86,6 +86,7 @@ class Store(BaseModel):
     low: bool = False                   # far below what the other shops ask
     was: Optional[Decimal] = None       # the crossed-out price the shop shows
     off: int = 0                        # the discount it claims, in percent
+    abroad: bool = False                # it brings things in from other countries, so its price says little about the usual one
     city: str = ""                      # the price is for this city only, says the shop's link
     spec: str = ""                      # memory and storage, if the shop's title says it
     deal: Optional[Deal] = None         # that claim next to what other shops ask today
@@ -356,6 +357,14 @@ _COMBO = re.compile(r"\bcombo\b|\b(?:twin|multi|value)[- ]?pack\b|\b(?:pack|set)
 _TRADE = re.compile(r"\b(hyperpure|udaan|jumbotail|indiamart|tradeindia)\b", re.I)      # for restaurants and shopkeepers: other people often can't order
 
 
+_IMPORT = re.compile(r"\b(desertcart|u-?buy)\b", re.I)
+
+
+def usual(found: list[Store]) -> list[Store]:
+    """The shops that show what a product normally costs. An import shop can ask five times as much and make a fair price look fake."""
+    return [s for s in found if not s.abroad] or found
+
+
 def _same(title: str) -> str:
     """Two results with this same key are one product. Very short names, like 'Paneer 200 g', say too little,
     and a combo doesn't say if it holds two packs or three."""
@@ -459,6 +468,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             st.was, st.off = was, int((100 * (was - price) / was).quantize(Decimal(1), ROUND_HALF_UP))
         st.site = trust.site_of(link)
         st.big = trust.big(st.shop, st.site)
+        st.abroad = currency != "AED" and bool(_IMPORT.search(st.shop))
         if re.search(r"out of stock|sold out|unavailable", notes, re.I):
             st.warnings.append("Out of stock"); st.counts = False
         if m := _USED.search(f"{name} {notes}"):
@@ -490,7 +500,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
             if not _alike(z, main):
                 s.warnings.append("A different or unknown size"); s.counts = False
     worth = lambda s: s.unit.price if by_unit and s.unit else s.total
-    good = [worth(s) for s in out if s.counts]
+    good = [worth(s) for s in usual([s for s in out if s.counts])]
     if len(good) >= 3:
         for s in out:
             if s.counts and worth(s) < median(good) * Decimal("0.5"):       # too good to be true: never call it the cheapest
@@ -538,6 +548,7 @@ def tie(a: Store, b: Store) -> str:
 
 def mark_low(ok: list[Store], worth) -> None:
     """Far below the others: a quarter less than the middle price, or the lowest one is 15% less than the next (with four or more shops)."""
+    ok = usual(ok)
     mid = median(map(worth, ok)) if len(ok) >= 3 else None
     for s in ok:
         s.low = bool(mid and worth(s) < mid * Decimal("0.75"))
@@ -622,12 +633,12 @@ def other_size(title: str, size: str, country: str, owner: bool = True) -> Optio
         free = re.search(r"\bfree\b", str(r.get("delivery") or ""), re.I) and not re.search(r"\b(over|above|orders? of)\b", str(r.get("delivery")), re.I)
         s = Store(shop=str(r.get("source") or "Unknown shop")[:60], title=t, price=price, delivery=Decimal(0) if free else None, total=price,
                   size=_show(want), known=True, link=on_google(str(r.get("source") or ""), t), token=str(r.get("immersive_product_page_token") or ""))
-        s.big = trust.big(s.shop, "")
+        s.big, s.abroad = trust.big(s.shop, ""), bool(_IMPORT.search(s.shop))
         if s.shop not in best or s.total < best[s.shop].total:
             best[s.shop] = s
     found = list(best.values())
-    if len(found) >= 3:
-        mid = median(s.total for s in found)
+    if len(usual(found)) >= 3:
+        mid = median(s.total for s in usual(found))
         for s in found:
             if s.total < mid * Decimal("0.5"):
                 s.warnings.append("Far cheaper than the others. It may be fake or a different size"); s.counts = False
