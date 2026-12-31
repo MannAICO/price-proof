@@ -153,7 +153,7 @@ def find_stores(request: Request, body: StoresIn) -> find.Stores:
         raise HTTPException(422, "Please choose a country from the list")
     limit(request, "find", 15)
     try:
-        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1], has_code(body.code), body.query)
+        return find.stores(body.token, body.title, find.COUNTRIES[body.country][1], has_code(body.code), body.query, body.country)
     except gemini.ReaderError as e:
         raise HTTPException(e.status, str(e))
 

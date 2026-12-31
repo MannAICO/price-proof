@@ -40,6 +40,8 @@ class Item(BaseModel):
     shop: str
     price: Decimal
     more: bool = False                  # other shops sell it too
+    shops: int = 1                      # how many shops list it under this same name
+    top: Optional[Decimal] = None       # their highest price, when it isn't the same
     size: str = ""
     unit: Optional[Unit] = None
     image: str = ""
@@ -238,6 +240,8 @@ def fit(query: str, title: str) -> str:
     a, b = size_of(query), size_of(title)
     if a and b and not _alike(a, b):
         return f"A different size: {_show(b)}"
+    if a and _COMBO.search(title) and not _COMBO.search(query):              # one 240 g packet was asked for, not three
+        return "A combo of several packs"
     return ""
 
 
@@ -316,6 +320,53 @@ def _money(v) -> Decimal | None:
         return None
 
 
+_COMBO = re.compile(r"\bcombo\b|\b(?:twin|multi|value)[- ]?pack\b|\b(?:pack|set) of (?:[2-9]|\d\d)\b", re.I)
+
+
+def _same(title: str) -> str:
+    """Two results with this same key are one product. Very short names, like 'Paneer 200 g', say too little,
+    and a combo doesn't say if it holds two packs or three."""
+    key = " ".join(re.findall(r"[a-z0-9.]+", title.lower()))
+    return key if len(key.split()) > 3 and not _COMBO.search(title) else ""
+
+
+def join(found: list[Item]) -> list[Item]:
+    """Google can list one product once for every shop or city. Show it once, with its lowest price."""
+    groups: dict[str, list[Item]] = {}
+    for k, i in enumerate(found):
+        groups.setdefault(_same(i.title) or f"#{k}", []).append(i)
+    out = []
+    for g in groups.values():
+        usual = median(i.price for i in g)
+        good = [i for i in g if len(g) < 3 or i.price >= usual / 2]          # one odd price mustn't become "from ₹5"
+        first = min(good, key=lambda i: (not i.token, i.price))
+        high = max(i.price for i in good)
+        out.append(first.model_copy(update={"shops": len({i.shop for i in g}), "top": high if high > first.price else None, "more": first.more or len(g) > 1,
+                                            "image": first.image or next((i.image for i in g if i.image), "")}))
+    return out
+
+
+def others(title: str, query: str, country: str, have: list[dict]) -> list[dict]:
+    """The other shops of a joined product, from the search that was just made. It costs no new search."""
+    key, main = _same(title), size_of(title)
+    with _lock:
+        hit = _cache.get(json.dumps(_search(query, country), sort_keys=True))
+    if not key or not hit or time.monotonic() - hit[0] >= KEEP:
+        return []
+    named = any(size_of(str(s.get("title") or "")) or size_in_link(_link(s.get("link"))) for s in have)
+    if main and have and not named:                                           # the shops on this page don't say the size, so it can't be compared
+        title = ""
+    names, best = [str(s.get("name") or "").lower() for s in have], {}
+    for r in hit[1].get("shopping_results") or []:
+        shop, price = str(r.get("source") or "")[:60], _money(r.get("extracted_price"))
+        if not shop or not price or _same(str(r.get("title") or "")) != key or any(n and (n.startswith(shop.lower()) or shop.lower().startswith(n)) for n in names):
+            continue
+        if shop not in best or price < best[shop]["extracted_price"]:
+            best[shop] = {"name": shop, "title": title, "extracted_price": price, "shipping": r.get("delivery"),
+                          "extracted_original_price": r.get("extracted_old_price"), "token": str(r.get("immersive_product_page_token") or "")}
+    return list(best.values())
+
+
 def items(data: dict, query: str) -> list[Item]:
     out, had = [], set()
     for r in (data.get("shopping_results") or [])[:60]:
@@ -327,23 +378,33 @@ def items(data: dict, query: str) -> list[Item]:
         out.append(Item(title=title, shop=str(r.get("source") or "Unknown shop")[:60], price=price, more=bool(r.get("multiple_sources")),
                         size=_show(size), unit=_unit(price, size), image=_link(r.get("thumbnail")), link=_link(r.get("product_link")),
                         token=str(r.get("immersive_product_page_token") or ""), fits=not why, why=why))
-    return sorted(out, key=lambda i: not i.fits)[:24]                       # Google's own order inside each half
+    asked = bool(size_of(query))
+    return sorted(join(out), key=lambda i: (not i.fits, asked and not i.size))[:24]        # Google's own order inside each part
+
+
+def _search(query: str, country: str) -> dict:
+    return {"engine": "google_shopping", "q": query, "gl": country, "hl": "en"}
 
 
 def search(query: str, country: str, owner: bool = True) -> Found:
-    data = _call({"engine": "google_shopping", "q": query, "gl": country, "hl": "en"}, owner)
+    data = _call(_search(query, country), owner)
     return Found(query=query, country=country, currency=COUNTRIES[country][1], items=items(data, query))
 
 
-def stores(token: str, title: str, currency: str, owner: bool = True, query: str = "") -> Stores:
-    return compare(_call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner), title, currency, query)
+def stores(token: str, title: str, currency: str, owner: bool = True, query: str = "", country: str = "in") -> Stores:
+    data = _call({"engine": "google_immersive_product", "page_token": token, "more_stores": "true"}, owner)
+    product = data.get("product_results") or {}
+    have = product.get("stores") or []
+    if extra := others(title, query, country, have):
+        data = {**data, "product_results": {**product, "title": product.get("title") or title, "stores": [*have[:30], *extra]}}
+    return compare(data, title, currency, query)
 
 
 def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
     product = data.get("product_results") or {}
     title = str(product.get("title") or title)[:200]
     main, out = size_of(title), []
-    for s in (product.get("stores") or [])[:30]:
+    for s in (product.get("stores") or [])[:45]:
         price = _money(s.get("extracted_price"))
         if not price:
             continue
@@ -358,7 +419,7 @@ def compare(data: dict, title: str, currency: str, query: str = "") -> Stores:
         own, total = size_of(name) or size_in_link(link), price + (ship or 0)
         size = own or main
         st = Store(shop=str(s.get("name") or "Unknown shop")[:60], title=name, price=price, delivery=ship, total=total,
-                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe, spec=spec_of(name))
+                   size=_show(size), known=bool(own), unit=_unit(total, size), link=safe, spec=spec_of(name), token=str(s.get("token") or "") if not link else "")
         was = _money(s.get("extracted_original_price"))
         if was and price < was <= price * 20:
             st.was, st.off = was, int((100 * (was - price) / was).quantize(Decimal(1), ROUND_HALF_UP))

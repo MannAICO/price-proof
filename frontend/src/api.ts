@@ -12,7 +12,7 @@ export type Key = 'name' | 'size' | 'mrp' | 'tag'
 export interface Scan { name: string; size: string; mrp: string | null; tag: string | null; marks: Partial<Record<Key, { left: number; top: number; width: number; height: number }>>; example?: boolean }
 
 export interface Unit { price: string; per: string }
-export interface Item { title: string; shop: string; price: string; more: boolean; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
+export interface Item { title: string; shop: string; price: string; more: boolean; shops: number; top: string | null; size: string; unit: Unit | null; image: string; link: string; token: string; fits: boolean; why: string }
 export interface Found { query: string; country: string; currency: string; items: Item[]; example: boolean }
 /** A claimed discount next to what the other shops ask today. */
 export interface Deal { others: number; same: number; usual: string; below: number }

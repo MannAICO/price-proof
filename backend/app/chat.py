@@ -233,7 +233,7 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
     currency = find.COUNTRIES[country][1]
     query = f"{need.search} {need.size}".strip()
     try:
-        data = find._call({"engine": "google_shopping", "q": query, "gl": country, "hl": "en"}, owner)
+        data = find._call(find._search(query, country), owner)
     except ReaderError as e:
         names = [h.name for h in catalog.search(need.search, country, ai=True).items[:3]]
         if e.status != 429 or not names:
@@ -274,7 +274,7 @@ def advise(need: Need, country: str, owner: bool) -> Advice:
         text = f"I'm not sure about this one, but the closest is {item.title}."
 
     try:
-        s = find.stores(item.token, item.title, currency, owner, query)
+        s = find.stores(item.token, item.title, currency, owner, query, country)
     except ReaderError:                                                                         # one search left, not two
         return Advice(text=f"{text} {item.shop} has it for {money(item.price, currency)}. I couldn't compare the other shops now.", found=found, team=team)
     view = s.options[s.chosen] if s.chosen is not None else s

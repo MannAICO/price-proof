@@ -7,6 +7,10 @@ import PriceLine from './PriceLine'
 
 const IDEAS = ['MuscleBlaze whey protein 1 kg', 'boAt Airdopes 141', 'Tata Tea Gold 1 kg']
 
+/** These deliver from a shop near you, so price and stock depend on where you live. */
+const LOCAL = /zepto|blinkit|instamart|big ?basket|jiomart (grocery|smart)|dmart|flipkart minutes|amazon fresh/i
+const CITY = 'Grocery prices and stock can change by city. Check with your PIN code on the shop\'s page.'
+
 const amount = (size: string) => parseFloat(size) * (/ (g|ml)$/.test(size) ? .001 : 1)
 
 /** "2 months ago" for a new web address, "in 2017" for an old one. */
@@ -124,7 +128,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
   const card = (i: Item, k: number) => (
     <li key={k} className="hit">
       {i.image && <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none' }} />}
-      <div><b>{i.title}</b><span>from {money(i.price, found!.currency)} at {i.shop}</span>{i.why && <small>{i.why}</small>}</div>
+      <div><b>{i.title}</b><span>{i.top ? `${money(i.price, found!.currency)} to ${money(i.top, found!.currency)}` : `from ${money(i.price, found!.currency)}`} at {i.shops > 1 ? `${i.shops} shops` : i.shop}</span>{i.why && <small>{i.why}</small>}</div>
       {i.token ? <button className="b" disabled={!!busy} onClick={() => open(i)}>{busy === i.token ? 'Checking shops…' : 'Find cheapest'}</button>
         : i.link && <a className="b" href={i.link} target="_blank" rel="noopener noreferrer">Open shop</a>}
     </li>)
@@ -231,6 +235,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
             {claims.length > 0 && <p className="sum-deals"><b>Discount check:</b> {claims.length} {claims.length === 1 ? 'shop shows' : 'shops show'} a discount. {usual.length === 0 ? `${claims.length === 1 ? 'It is' : 'They are'} cheaper than most other shops.` : usual.length === claims.length ? `${claims.length === 1 ? 'It charges' : 'They charge'} no less than most other shops.` : `${usual.length} of them ${usual.length === 1 ? 'charges' : 'charge'} no less than most other shops.`}</p>}
           </div>}
           {!one && stores.versions && <p className="note">{stores.versions}</p>}
+          {good.some(s => LOCAL.test(s.shop)) && <p className="tiny">{CITY}</p>}
           <ul className="shops">{good.map(row)}</ul>
           {bad.length > 0 && (left ? <ul className="shops">{bad.map(row)}</ul>
             : <button className="link" onClick={() => setLeft(true)}>Show {bad.length} {bad.length === 1 ? 'shop' : 'shops'} left out, and why</button>)}
@@ -242,6 +247,7 @@ export default function Find({ cfg, code, setCode, down }: { cfg: Config | null;
           <h2>{found.items.length ? 'Choose your product' : 'Nothing found. Try a shorter name.'}</h2>
           {scan && <p className="back"><button className="link" onClick={() => { setSure(false); setFound(null) }}>Back to the photo</button></p>}
           {found.example && <p className="tiny">This is an example with made-up shops and prices.</p>}
+          {found.items.some(i => LOCAL.test(i.shop)) && <p className="tiny">{CITY}</p>}
           <ul className="hits">{(others || !fits.length ? [...fits, ...rest] : fits).map(card)}</ul>
           {!others && fits.length > 0 && rest.length > 0 && <button className="link" onClick={() => setOthers(true)}>Show {rest.length} more that may be a different product or size</button>}
         </div> : own ? <div className="wrap stores">
